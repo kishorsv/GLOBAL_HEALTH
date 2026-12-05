@@ -16,6 +16,7 @@ import {
   X,
   Copy,
   Ban,
+  Home,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import ProfileModal from './ProfileModal';
@@ -693,6 +694,49 @@ export default function PatientDashboard({
           onLogout();
         }}
       />
+
+      {/* Mobile Phone Bottom Navigation Bar */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
+        {[
+          { id: 'home', icon: Home, label: t(lang, 'navHome') },
+          { id: 'medical', icon: FileText, label: t(lang, 'navMedicalRecord') },
+          { id: 'medicine', icon: Pill, label: t(lang, 'navMedicineRecord') },
+          { id: 'careloop', icon: QrCode, label: 'QR' },
+          ...(isFemale
+            ? [{ id: 'child', icon: Baby, label: '0–5' }]
+            : [{ id: 'insurance', icon: FileCheck2, label: t(lang, 'navInsurance') }]),
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              style={{
+                border: 'none',
+                background: active ? 'rgba(56, 152, 179, 0.14)' : 'transparent',
+                color: active ? '#2B829C' : '#64748B',
+                borderRadius: 16,
+                padding: '6px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+                fontSize: '0.66rem',
+                fontWeight: active ? 700 : 600,
+                cursor: 'pointer',
+                minWidth: 52,
+              }}
+            >
+              <Icon size={18} />
+              <span style={{ maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

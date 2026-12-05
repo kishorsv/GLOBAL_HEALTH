@@ -316,14 +316,17 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   };
 
   return (
-    <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 90 }}>
+    <div
+      className={`floating-chat-wrap ${userRole === 'patient' ? '' : 'public-view'}`}
+      style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 90 }}
+    >
       {open && (
         <div
           className="glass-panel-solid"
           style={{
             width: 370,
-            maxWidth: 'calc(100vw - 32px)',
-            height: 485,
+            maxWidth: 'calc(100vw - 24px)',
+            height: 'min(485px, 68vh)',
             marginBottom: 12,
             display: 'flex',
             flexDirection: 'column',

@@ -412,12 +412,56 @@ h1, h2, h3, h4, .font-display {
   .show-mobile-tablet { display: inline-flex !important; }
 }
 
+.mobile-bottom-nav {
+  display: none;
+}
+
 @media (max-width: 768px) {
-  .container { padding: 0 14px; }
-  .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  .container { padding: 0 12px; }
+  .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; gap: 14px; }
   .hide-mobile { display: none !important; }
-  .btn-primary, .btn-glass {
+  .btn-primary, .btn-glass, .btn-danger-glass {
     min-height: 44px;
+  }
+  .glass-input, .glass-select, .glass-textarea {
+    font-size: 16px; /* Prevents iOS Safari zoom on focus */
+    min-height: 44px;
+  }
+  .glass-card, .glass-panel-solid {
+    border-radius: 20px;
+  }
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .modal-content {
+    max-height: 88vh;
+    border-radius: 24px 24px 18px 18px;
+    padding: 20px 16px !important;
+  }
+  .mobile-bottom-nav {
+    position: fixed;
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 6px 8px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 10px 30px rgba(43, 130, 156, 0.18);
+  }
+  .floating-chat-wrap {
+    bottom: 84px !important;
+    right: 14px !important;
+  }
+  .floating-chat-wrap.public-view {
+    bottom: 18px !important;
   }
 }
 
