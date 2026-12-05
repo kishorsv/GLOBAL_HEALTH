@@ -158,6 +158,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             emergencyContact: currentUser.emergencyContact,
             abhaId: currentUser.abhaId,
             consentToken: currentUser.consentToken,
+            consents: currentUser.consents,
             records: currentUser.records,
             medicines: currentUser.medicines,
             careLoops: currentUser.careLoops,

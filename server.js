@@ -46,17 +46,24 @@ function saveEnvKey(key) {
 
 async function callGeminiBackend({ apiKey, message, targetLanguage, history, userContext }) {
   const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-  const systemText = [
-    `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant connected directly via backend to Gemini.`,
-    `GLOBAL HEALTH was built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya from Mysuru Royal Institute of Technology).`,
-    `Respond STRICTLY and ONLY in ${targetLanguage || 'English'}.`,
-    `Answer the user's exact question directly, clearly, and accurately.`,
-    `When answering about the logged-in user's personal health records, medications, CareLoops, child health, or insurance, use ONLY the USER STORED DATA below and never invent personal facts.`,
-    `Never provide a medical diagnosis or prescribe drugs.`,
-    ``,
-    `USER STORED DATA:`,
-    userContext || 'User is not logged in (public landing page). Do not expose private patient records.',
-  ].join('\n');
+  const systemText = userContext
+    ? [
+        `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant connected directly via backend to Gemini.`,
+        `Respond STRICTLY and ONLY in ${targetLanguage || 'English'}.`,
+        `CRITICAL RULE: Answer the user's question using ONLY the logged-in person's data provided in USER STORED DATA below.`,
+        `Do NOT reference any other patient or external medical records. Do NOT invent or guess any values not present in USER STORED DATA.`,
+        `If the requested detail is not present in USER STORED DATA, clearly state that it is not in their logged-in account data.`,
+        `Never provide a medical diagnosis or prescribe drugs.`,
+        ``,
+        `USER STORED DATA (LOGGED-IN PERSON ONLY):`,
+        userContext,
+      ].join('\n')
+    : [
+        `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant.`,
+        `Respond STRICTLY and ONLY in ${targetLanguage || 'English'}.`,
+        `The user is NOT logged in. Do NOT provide any patient, doctor, or personal health record data.`,
+        `Politely ask them to log in to their Patient or Hospital/Doctor account so you can answer from their personal records.`,
+      ].join('\n');
 
   const contents = [
     ...(Array.isArray(history) ? history.slice(-8) : []).map((m) => ({
