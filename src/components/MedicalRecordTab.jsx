@@ -9,17 +9,23 @@ import {
   Building2,
   X,
   Paperclip,
+  Eye,
+  Download,
 } from 'lucide-react';
 import { SAMPLE_AI_REPORTS } from '../data/demoData';
 import { t } from '../data/translations';
+import DocumentViewerModal, { downloadRecordDocument } from './DocumentViewerModal';
 
 export default function MedicalRecordTab({ lang = 'en', patient, onAddRecord, onVerifyRecord }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [showUpload, setShowUpload] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState(null);
 
   // Upload & ReportSense AI state
   const [fileName, setFileName] = useState('');
+  const [fileDataUrl, setFileDataUrl] = useState('');
+  const [fileMimeType, setFileMimeType] = useState('');
   const [step, setStep] = useState('input'); // 'input' | 'verify'
   const [draft, setDraft] = useState({
     title: '',
@@ -50,6 +56,12 @@ export default function MedicalRecordTab({ lang = 'en', patient, onAddRecord, on
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
+    setFileMimeType(file.type || '');
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFileDataUrl(typeof reader.result === 'string' ? reader.result : '');
+    };
+    reader.readAsDataURL(file);
     if (!draft.title) {
       setDraft((prev) => ({
         ...prev,
@@ -99,6 +111,8 @@ export default function MedicalRecordTab({ lang = 'en', patient, onAddRecord, on
         .filter(Boolean),
       followUpDate: draft.followUpDate,
       attachedFile: fileName || 'uploaded_report.pdf',
+      fileDataUrl: fileDataUrl || '',
+      fileMimeType: fileMimeType || '',
     };
 
     const extractedMed = draft.medName
@@ -132,6 +146,8 @@ export default function MedicalRecordTab({ lang = 'en', patient, onAddRecord, on
     setShowUpload(false);
     setStep('input');
     setFileName('');
+    setFileDataUrl('');
+    setFileMimeType('');
     setDraft({
       title: '',
       facility: '',
@@ -250,6 +266,22 @@ export default function MedicalRecordTab({ lang = 'en', patient, onAddRecord, on
                   <Paperclip size={13} /> {rec.attachedFile}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    style={{ padding: '5px 11px', fontSize: '0.76rem', minHeight: 32 }}
+                    onClick={() => setViewingRecord(rec)}
+                  >
+                    <Eye size={13} /> View
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    style={{ padding: '5px 11px', fontSize: '0.76rem', minHeight: 32 }}
+                    onClick={() => downloadRecordDocument(rec, patient.fullName)}
+                  >
+                    <Download size={13} /> Download
+                  </button>
                   {rec.followUpDate && (
                     <span className="badge badge-amber">Follow-up Due: {rec.followUpDate}</span>
                   )}
@@ -424,6 +456,12 @@ export default function MedicalRecordTab({ lang = 'en', patient, onAddRecord, on
           </div>
         </div>
       )}
+
+      <DocumentViewerModal
+        record={viewingRecord}
+        patientName={patient.fullName}
+        onClose={() => setViewingRecord(null)}
+      />
     </div>
   );
 }

@@ -12,8 +12,13 @@ import {
   Server,
   Siren,
   Baby,
+  Eye,
+  Download,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import DocumentViewerModal, { downloadRecordDocument } from './DocumentViewerModal';
 import { calculateAge, calculateChildAgeText } from '../data/demoData';
 import { LANGUAGES, t } from '../data/translations';
 
@@ -36,6 +41,8 @@ export default function DoctorPortal({
   const [accessMode, setAccessMode] = useState('token'); // 'token' | 'break-glass'
   const [lookupError, setLookupError] = useState('');
   const [breakGlassReason, setBreakGlassReason] = useState('');
+  const [viewingRecord, setViewingRecord] = useState(null);
+  const [showSummary, setShowSummary] = useState(false);
 
   // Doctor 2-way action forms
   const [noteTitle, setNoteTitle] = useState('');
@@ -338,9 +345,17 @@ export default function DoctorPortal({
                   {activePatient.gender} • {calculateAge(activePatient.dob)} yrs • Blood Group {activePatient.bloodGroup} • Emergency: {activePatient.emergencyContact}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                 <span className="badge badge-aqua">{activePatient.records.length} Reports</span>
                 <span className="badge badge-aqua">{activePatient.medicines.filter((m) => m.status === 'active').length} Active Meds</span>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ padding: '9px 16px', fontSize: '0.84rem' }}
+                  onClick={() => setShowSummary(true)}
+                >
+                  <Sparkles size={15} /> Patient Health Summary
+                </button>
               </div>
             </div>
 
@@ -401,16 +416,34 @@ export default function DoctorPortal({
                       </div>
                       <div style={{ fontWeight: 700, fontSize: '0.92rem', marginTop: 4 }}>{r.title}</div>
                       <div style={{ fontSize: '0.82rem', color: '#334155', marginTop: 4 }}>{r.summary}</div>
-                      {r.status !== 'verified' && onVerifyRecordForPatient && (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                         <button
                           type="button"
-                          className="btn-primary"
-                          style={{ marginTop: 8, padding: '6px 12px', fontSize: '0.76rem' }}
-                          onClick={() => onVerifyRecordForPatient(activePatient.id, r.id, doctor.id)}
+                          className="btn-glass"
+                          style={{ padding: '5px 11px', fontSize: '0.75rem', minHeight: 32 }}
+                          onClick={() => setViewingRecord(r)}
                         >
-                          <CheckCircle2 size={13} /> {t(lang, 'verifyAndApprove')}
+                          <Eye size={13} /> View
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          className="btn-glass"
+                          style={{ padding: '5px 11px', fontSize: '0.75rem', minHeight: 32 }}
+                          onClick={() => downloadRecordDocument(r, activePatient.fullName)}
+                        >
+                          <Download size={13} /> Download
+                        </button>
+                        {r.status !== 'verified' && onVerifyRecordForPatient && (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            style={{ padding: '5px 12px', fontSize: '0.76rem', minHeight: 32 }}
+                            onClick={() => onVerifyRecordForPatient(activePatient.id, r.id, doctor.id)}
+                          >
+                            <CheckCircle2 size={13} /> {t(lang, 'verifyAndApprove')}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -520,6 +553,147 @@ export default function DoctorPortal({
           </>
         )}
       </main>
+
+      <DocumentViewerModal
+        record={viewingRecord}
+        patientName={activePatient?.fullName}
+        onClose={() => setViewingRecord(null)}
+      />
+
+      {/* Structured Quick Patient Health History Summary Modal */}
+      {showSummary && activePatient && (
+        <div className="modal-backdrop" onClick={() => setShowSummary(false)}>
+          <div
+            className="glass-panel-solid modal-content"
+            style={{ maxWidth: 740, padding: 28, position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowSummary(false)}
+              aria-label="Close summary"
+              style={{
+                position: 'absolute',
+                top: 16,
+                right: 16,
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                border: '1px solid rgba(168,213,229,0.6)',
+                background: 'rgba(255,255,255,0.85)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: '#64748B',
+              }}
+            >
+              <X size={18} />
+            </button>
+
+            <span className="badge badge-aqua" style={{ marginBottom: 8 }}>
+              <Sparkles size={13} /> Quick Clinical Snapshot • {activePatient.id}
+            </span>
+            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, marginBottom: 12 }}>
+              {activePatient.fullName} — Structured Health Summary
+            </h2>
+
+            {/* Few-Sentence Concise Overview */}
+            <div className="glass-subcard" style={{ padding: 16, marginBottom: 16 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#2B829C', marginBottom: 6 }}>
+                Updated Health History Overview
+              </div>
+              <p style={{ fontSize: '0.88rem', color: '#1E293B', lineHeight: 1.6 }}>
+                {activePatient.fullName} is a {calculateAge(activePatient.dob)}-year-old {activePatient.gender.toLowerCase()} patient (Blood Group {activePatient.bloodGroup}) with {activePatient.records.length} documented clinical record(s) and {activePatient.medicines.filter((m) => m.status === 'active').length} active medication(s).{' '}
+                {activePatient.records[0]
+                  ? `Most recent record is "${activePatient.records[0].title}" (${activePatient.records[0].date}): ${activePatient.records[0].summary} `
+                  : ''}
+                {activePatient.careLoops.filter((c) => c.status !== 'completed').length > 0
+                  ? `There are ${activePatient.careLoops.filter((c) => c.status !== 'completed').length} open CareLoop follow-up(s) (next due: ${activePatient.careLoops.find((c) => c.status !== 'completed')?.dueDate}).`
+                  : 'All ordered CareLoops are currently closed.'}
+              </p>
+            </div>
+
+            {/* Structured Medicine Details & Medication Instructions */}
+            <div className="glass-subcard" style={{ padding: 16, marginBottom: 16 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Pill size={16} color="#3898B3" /> Structured Medicine Details &amp; Medication Instructions
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {activePatient.medicines.filter((m) => m.status === 'active').map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                      gap: 8,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'rgba(255,255,255,0.75)',
+                      border: '1px solid rgba(168,213,229,0.45)',
+                      fontSize: '0.82rem',
+                    }}
+                  >
+                    <div><strong>Medication:</strong> {m.name}</div>
+                    <div><strong>Dosage:</strong> {m.dosage}</div>
+                    <div><strong>Instructions:</strong> {m.schedule}</div>
+                    <div><strong>Purpose:</strong> {m.purpose}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Structured Documentation */}
+            <div className="glass-subcard" style={{ padding: 16 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <FileText size={16} color="#3898B3" /> Structured Documentation ({activePatient.records.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {activePatient.records.map((r) => (
+                  <div
+                    key={r.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'rgba(255,255,255,0.75)',
+                      border: '1px solid rgba(168,213,229,0.45)',
+                      fontSize: '0.82rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700 }}>{r.date} — {r.title}</div>
+                      <div style={{ color: '#64748B' }}>{r.category} • {r.facility} • {r.status === 'verified' ? 'Staff Verified' : 'Pending Verification'}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn-glass"
+                        style={{ padding: '5px 10px', fontSize: '0.75rem', minHeight: 30 }}
+                        onClick={() => setViewingRecord(r)}
+                      >
+                        <Eye size={12} /> View
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-glass"
+                        style={{ padding: '5px 10px', fontSize: '0.75rem', minHeight: 30 }}
+                        onClick={() => downloadRecordDocument(r, activePatient.fullName)}
+                      >
+                        <Download size={12} /> Download
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
