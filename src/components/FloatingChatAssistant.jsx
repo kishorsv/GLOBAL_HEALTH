@@ -53,7 +53,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     setChatLang(lang || 'en');
   }, [lang]);
 
-  // Keep closed by default on login/logout; clear chat history and close on logout or user switch
+  // Keep closed by default on login/logout; clear chat history and close on logout or user/patient switch
   useEffect(() => {
     recognitionRef.current?.stop?.();
     window.speechSynthesis?.cancel?.();
@@ -65,7 +65,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     setMessages([
       { sender: 'ai', text: INITIAL_GREETING[lang] || INITIAL_GREETING.en },
     ]);
-  }, [currentUser?.id, userRole]);
+  }, [currentUser?.id, userRole, unlockedPatient?.id]);
 
   useEffect(() => {
     return () => {
@@ -103,74 +103,67 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     setMessages((prev) => [...prev, { sender: 'user', text: clean }]);
     setLoading(true);
 
-    const userContext = currentUser
-      ? JSON.stringify({
-          role: userRole,
-          profile: {
+    const activePatient =
+      userRole === 'patient'
+        ? currentUser
+        : userRole === 'doctor'
+          ? unlockedPatient
+          : null;
+
+    const patientContext = activePatient
+      ? {
+          id: activePatient.id,
+          fullName: activePatient.fullName,
+          dob: activePatient.dob,
+          gender: activePatient.gender,
+          bloodGroup: activePatient.bloodGroup,
+          phone: activePatient.phone,
+          email: activePatient.email,
+          address: activePatient.address,
+          emergencyContact: activePatient.emergencyContact,
+          abhaId: activePatient.abhaId,
+          consentToken: activePatient.consentToken,
+          consents: activePatient.consents,
+          records: activePatient.records,
+          medicines: activePatient.medicines,
+          careLoops: activePatient.careLoops,
+          children: activePatient.gender === 'Female' ? activePatient.children : undefined,
+          insuranceProvider: activePatient.insuranceProvider,
+          policyNumber: activePatient.policyNumber,
+          auditLog: activePatient.auditLog,
+        }
+      : null;
+
+    const doctorProfile =
+      userRole === 'doctor' && currentUser
+        ? {
             id: currentUser.id,
             fullName: currentUser.fullName,
-            dob: currentUser.dob,
-            gender: currentUser.gender,
-            bloodGroup: currentUser.bloodGroup,
-            phone: currentUser.phone,
-            email: currentUser.email,
-            address: currentUser.address,
-            emergencyContact: currentUser.emergencyContact,
-            abhaId: currentUser.abhaId,
-            consentToken: currentUser.consentToken,
-            consents: currentUser.consents,
             hospitalName: currentUser.hospitalName,
             staffRole: currentUser.staffRole,
             department: currentUser.department,
             registrationId: currentUser.registrationId,
-            records: currentUser.records,
-            medicines: currentUser.medicines,
-            careLoops: currentUser.careLoops,
-            children: currentUser.gender === 'Female' ? currentUser.children : undefined,
-            insuranceProvider: currentUser.insuranceProvider,
-            policyNumber: currentUser.policyNumber,
-            auditLog: currentUser.auditLog,
-          },
-          unlockedPatient:
-            userRole === 'doctor' && unlockedPatient
-              ? {
-                  id: unlockedPatient.id,
-                  fullName: unlockedPatient.fullName,
-                  dob: unlockedPatient.dob,
-                  gender: unlockedPatient.gender,
-                  bloodGroup: unlockedPatient.bloodGroup,
-                  phone: unlockedPatient.phone,
-                  email: unlockedPatient.email,
-                  address: unlockedPatient.address,
-                  emergencyContact: unlockedPatient.emergencyContact,
-                  abhaId: unlockedPatient.abhaId,
-                  consentToken: unlockedPatient.consentToken,
-                  records: unlockedPatient.records,
-                  medicines: unlockedPatient.medicines,
-                  careLoops: unlockedPatient.careLoops,
-                  children: unlockedPatient.gender === 'Female' ? unlockedPatient.children : undefined,
-                  insuranceProvider: unlockedPatient.insuranceProvider,
-                  policyNumber: unlockedPatient.policyNumber,
-                  auditLog: unlockedPatient.auditLog,
-                }
-              : null,
-        })
-      : null;
+          }
+        : null;
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch('/api/v1/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: clean,
-          targetLanguage: LANG_NAME[effectiveLang] || 'English',
+          query: clean,
           history: snapshot,
-          userContext,
+          patient_id: activePatient?.id || null,
+          session_user_id: currentUser?.id || null,
+          session_role: userRole || null,
+          target_language: LANG_NAME[effectiveLang] || 'English',
+          patient_context: patientContext,
+          doctor_profile: doctorProfile,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        const errMsg = data?.error || `Unable to process query (${res.status}).`;
+        const errMsg = data?.detail || data?.error || `Unable to process query (${res.status}).`;
         setMessages((prev) => [...prev, { sender: 'ai', text: errMsg }]);
       } else {
         setMessages((prev) => [...prev, { sender: 'ai', text: data.reply }]);
@@ -181,7 +174,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         ...prev,
         {
           sender: 'ai',
-          text: 'Cannot reach assistant backend. Please ensure `npm run server` is running.',
+          text: 'Cannot reach the FastAPI backend on port 3001. Please start `npm run server`.',
         },
       ]);
     } finally {
@@ -443,9 +436,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
               style={{ padding: '8px 12px', fontSize: '0.84rem' }}
               placeholder={t(chatLang, 'chatPlaceholder')}
               value={input}
+              disabled={loading}
               onChange={(e) => setInput(e.target.value)}
             />
-            <button type="submit" className="btn-primary" style={{ padding: '8px 13px', minHeight: 38 }}>
+            <button type="submit" disabled={loading || !input.trim()} className="btn-primary" style={{ padding: '8px 13px', minHeight: 38 }}>
               <Send size={15} />
             </button>
           </form>
