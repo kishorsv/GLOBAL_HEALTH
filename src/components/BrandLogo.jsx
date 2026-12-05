@@ -1,64 +1,34 @@
 import React from 'react';
 
-export function BrandIcon({ size = 42 }) {
+export function BrandIcon({ size = 42, rounded = false }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ flexShrink: 0, display: 'block' }}
-      aria-hidden="true"
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: rounded ? '50%' : 14,
+        background: 'rgba(255, 255, 255, 0.92)',
+        border: '1px solid rgba(168, 213, 229, 0.75)',
+        boxShadow: '0 4px 12px rgba(43, 130, 156, 0.16)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: Math.max(3, Math.round(size * 0.1)),
+        flexShrink: 0,
+        overflow: 'hidden',
+      }}
     >
-      <defs>
-        <linearGradient id="ghLogoBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#48B2CE" />
-          <stop offset="55%" stopColor="#3898B3" />
-          <stop offset="100%" stopColor="#236E86" />
-        </linearGradient>
-        <linearGradient id="ghSpecular" x1="24" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.45)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-        </linearGradient>
-      </defs>
-
-      {/* Rounded Liquid-Glass Clinical Badge */}
-      <rect
-        x="3"
-        y="3"
-        width="42"
-        height="42"
-        rx="14"
-        fill="url(#ghLogoBg)"
-        stroke="rgba(255,255,255,0.75)"
-        strokeWidth="1.5"
+      <img
+        src="/logo.png"
+        alt="GLOBAL HEALTH Logo"
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          display: 'block',
+        }}
       />
-      <rect x="4" y="4" width="40" height="20" rx="13" fill="url(#ghSpecular)" />
-
-      {/* Subtle Global Orbit Ring */}
-      <circle
-        cx="24"
-        cy="24"
-        r="14.5"
-        stroke="rgba(168,213,229,0.55)"
-        strokeWidth="1.4"
-        strokeDasharray="4 3"
-      />
-
-      {/* Crisp Medical Cross */}
-      <rect x="21" y="13" width="6" height="22" rx="2.5" fill="#FFFFFF" />
-      <rect x="13" y="21" width="22" height="6" rx="2.5" fill="#FFFFFF" />
-
-      {/* Integrated Heartbeat Pulse Line */}
-      <path
-        d="M11 24H17.5L20 18.5L23.5 29.5L27 21L29.5 24H37"
-        stroke="#236E86"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    </div>
   );
 }
 
@@ -78,13 +48,7 @@ export default function BrandLogo({ compact = false, onClick }) {
         textAlign: 'left',
       }}
     >
-      <div
-        style={{
-          filter: 'drop-shadow(0 6px 14px rgba(43, 130, 156, 0.32))',
-        }}
-      >
-        <BrandIcon size={compact ? 36 : 42} />
-      </div>
+      <BrandIcon size={compact ? 36 : 42} />
       <div>
         <div
           className="font-display"

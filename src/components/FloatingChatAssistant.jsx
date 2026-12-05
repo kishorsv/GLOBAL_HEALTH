@@ -336,7 +336,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
           boxShadow: '0 14px 32px rgba(43, 130, 156, 0.42)',
         }}
       >
-        {open ? <X size={24} /> : <BrandIcon size={36} />}
+        {open ? <X size={24} /> : <BrandIcon size={44} rounded />}
       </button>
     </div>
   );
