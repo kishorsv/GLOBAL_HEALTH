@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, Mic, MicOff, Volume2, VolumeX, KeyRound } from 'lucide-react';
+import { X, Send, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { BrandIcon } from './BrandLogo';
 import { LANGUAGES, t } from '../data/translations';
 
@@ -28,11 +28,11 @@ function detectScriptLanguage(text, fallbackLang) {
 }
 
 const INITIAL_GREETING = {
-  en: 'Hello! I am connected directly to the Gemini backend. Ask any question in English, Hindi, Kannada, Tamil, or Telugu.',
-  hi: 'नमस्ते! मैं सीधे Gemini बैकएंड से जुड़ा हूँ। हिंदी में कोई भी प्रश्न पूछें या बोलें।',
-  kn: 'ನಮಸ್ಕಾರ! ನಾನು ನೇರವಾಗಿ Gemini ಬ್ಯಾಕ್‌ಎಂಡ್‌ಗೆ ಸಂಪರ್ಕಗೊಂಡಿದ್ದೇನೆ. ಕನ್ನಡದಲ್ಲಿ ಯಾವುದೇ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
-  ta: 'வணக்கம்! நான் நேரடியாக Gemini பின்தளத்துடன் இணைக்கப்பட்டுள்ளேன். தமிழில் எந்தக் கேள்வியும் கேளுங்கள்.',
-  te: 'నమస్కారం! నేను నేరుగా Gemini బ్యాకెండ్‌కు కనెక్ట్ అయ్యాను. తెలుగులో ఏ ప్రశ్నైనా అడగండి.',
+  en: 'Hello! Ask any question about your logged-in records, medications, CareLoops, or insurance.',
+  hi: 'नमस्ते! अपने लॉगिन किए गए रिकॉर्ड, दवाओं, केयरलूप या बीमा के बारे में कोई भी प्रश्न पूछें।',
+  kn: 'ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಲಾಗಿನ್ ದಾಖಲೆಗಳು, ಔಷಧಿಗಳು, ಕೇರ್‌ಲೂಪ್‌ಗಳು ಅಥವಾ ವಿಮೆಯ ಬಗ್ಗೆ ಯಾವುದೇ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
+  ta: 'வணக்கம்! உங்கள் கணக்கு பதிவுகள், மருந்துகள், கேர்லூப்கள் அல்லது காப்பீடு பற்றி எந்தக் கேள்வியும் கேளுங்கள்.',
+  te: 'నమస్కారం! మీ లాగిన్ రికార్డులు, మందులు, కేర్‌లూప్స్ లేదా బీమా గురించి ఏ ప్రశ్నైనా అడగండి.',
 };
 
 export default function FloatingChatAssistant({ lang, currentUser, userRole, unlockedPatient = null }) {
@@ -43,10 +43,6 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [voiceStatus, setVoiceStatus] = useState('');
-  const [backendConnected, setBackendConnected] = useState(false);
-  const [showKeyBox, setShowKeyBox] = useState(false);
-  const [keyInput, setKeyInput] = useState('');
-  const [keyStatus, setKeyStatus] = useState('');
   const recognitionRef = useRef(null);
 
   const [messages, setMessages] = useState([
@@ -57,16 +53,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     setChatLang(lang || 'en');
   }, [lang]);
 
-  // Check Gemini backend health when chat opens
-  useEffect(() => {
-    if (!open) return;
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setBackendConnected(Boolean(d?.geminiConfigured)))
-      .catch(() => setBackendConnected(false));
-  }, [open]);
-
-  // Automatically clear chat history, stop voice, and exit (close) on logout or user switch
+  // Keep closed by default on login/logout; clear chat history and close on logout or user switch
   useEffect(() => {
     recognitionRef.current?.stop?.();
     window.speechSynthesis?.cancel?.();
@@ -74,12 +61,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     setInput('');
     setVoiceStatus('');
     setLoading(false);
+    setOpen(false);
     setMessages([
       { sender: 'ai', text: INITIAL_GREETING[lang] || INITIAL_GREETING.en },
     ]);
-    if (!currentUser) {
-      setOpen(false);
-    }
   }, [currentUser?.id, userRole]);
 
   useEffect(() => {
@@ -106,31 +91,6 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
       window.speechSynthesis.speak(utter);
     } catch {
       // ignore TTS errors
-    }
-  };
-
-  const handleSaveBackendKey = async (e) => {
-    e.preventDefault();
-    const trimmed = keyInput.trim();
-    if (!trimmed) return;
-    setKeyStatus('Saving...');
-    try {
-      const res = await fetch('/api/set-key', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: trimmed }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setBackendConnected(true);
-        setShowKeyBox(false);
-        setKeyInput('');
-        setKeyStatus('');
-      } else {
-        setKeyStatus(data.error || 'Failed to save key');
-      }
-    } catch {
-      setKeyStatus('Backend server unreachable. Run "npm run server".');
     }
   };
 
@@ -210,14 +170,9 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 400) {
-          setShowKeyBox(true);
-          setBackendConnected(false);
-        }
-        const errMsg = data?.error || `Backend error (${res.status}).`;
-        setMessages((prev) => [...prev, { sender: 'ai', text: `⚠️ ${errMsg}` }]);
+        const errMsg = data?.error || `Unable to process query (${res.status}).`;
+        setMessages((prev) => [...prev, { sender: 'ai', text: errMsg }]);
       } else {
-        setBackendConnected(true);
         setMessages((prev) => [...prev, { sender: 'ai', text: data.reply }]);
         speakReply(data.reply, effectiveLang);
       }
@@ -226,7 +181,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         ...prev,
         {
           sender: 'ai',
-          text: '⚠️ Cannot reach Gemini backend server on port 3001. Ensure `npm run server` is running.',
+          text: 'Cannot reach assistant backend. Please ensure `npm run server` is running.',
         },
       ]);
     } finally {
@@ -264,7 +219,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
 
       recognition.onstart = () => {
         setListening(true);
-        setVoiceStatus(`Listening in ${LANG_NAME[chatLang] || 'English'}... speak to fill input`);
+        setVoiceStatus(`Listening in ${LANG_NAME[chatLang] || 'English'}...`);
       };
 
       recognition.onresult = (event) => {
@@ -276,7 +231,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         const lastResult = event.results[event.results.length - 1];
         if (lastResult && lastResult.isFinal) {
           setListening(false);
-          setVoiceStatus('Voice recognized in input box — press Send or edit.');
+          setVoiceStatus('');
         }
       };
 
@@ -315,7 +270,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
             overflow: 'hidden',
           }}
         >
-          {/* Chat Header */}
+          {/* Clean Chat Header */}
           <div
             style={{
               padding: '12px 14px',
@@ -334,30 +289,11 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
                   {t(chatLang, 'chatTitle')}
                 </div>
                 <div style={{ fontSize: '0.68rem', opacity: 0.9 }}>
-                  {currentUser ? `${currentUser.fullName} (${currentUser.id})` : t(chatLang, 'chatPublicGuide')} • {backendConnected ? 'Gemini Backend' : 'Key Required'}
+                  {currentUser ? `${currentUser.fullName} (${currentUser.id})` : t(chatLang, 'chatPublicGuide')}
                 </div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <button
-                type="button"
-                onClick={() => setShowKeyBox(!showKeyBox)}
-                title="Configure Backend Gemini API Key"
-                style={{
-                  background: backendConnected ? 'rgba(16,185,129,0.35)' : 'rgba(244,63,94,0.45)',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: 28,
-                  height: 28,
-                  color: '#FFFFFF',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <KeyRound size={14} />
-              </button>
               <select
                 aria-label="Voice & Reply Language"
                 value={chatLang}
@@ -424,37 +360,6 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
             </div>
           </div>
 
-          {/* Backend Gemini API Key Configuration */}
-          {showKeyBox && (
-            <form
-              onSubmit={handleSaveBackendKey}
-              style={{
-                padding: '10px 12px',
-                background: 'rgba(234,244,248,0.95)',
-                borderBottom: '1px solid rgba(168,213,229,0.6)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-              }}
-            >
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input
-                  type="password"
-                  className="glass-input"
-                  style={{ padding: '6px 10px', fontSize: '0.76rem', minHeight: 32 }}
-                  placeholder="Enter Gemini API Key (saved to backend .env)"
-                  value={keyInput}
-                  onChange={(e) => setKeyInput(e.target.value)}
-                  required
-                />
-                <button type="submit" className="btn-primary" style={{ padding: '6px 10px', fontSize: '0.74rem', minHeight: 32 }}>
-                  Save
-                </button>
-              </div>
-              {keyStatus && <div style={{ fontSize: '0.72rem', color: '#BE123C' }}>{keyStatus}</div>}
-            </form>
-          )}
-
           {/* Messages */}
           <div style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {messages.map((m, idx) => (
@@ -481,7 +386,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
             ))}
             {loading && (
               <div style={{ fontSize: '0.78rem', color: '#64748B', fontStyle: 'italic' }}>
-                Asking Gemini...
+                Responding...
               </div>
             )}
             {voiceStatus && (
