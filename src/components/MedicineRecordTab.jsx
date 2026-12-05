@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pill, AlertTriangle, CheckCircle2, Plus, ShieldAlert } from 'lucide-react';
+import { Pill, AlertTriangle, CheckCircle2, Plus, ShieldAlert, Eye, X, Download, Image as ImageIcon } from 'lucide-react';
 import { DRUG_INTERACTIONS } from '../data/demoData';
 import { t } from '../data/translations';
 
@@ -9,6 +9,9 @@ export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine,
   const [dosage, setDosage] = useState('');
   const [schedule, setSchedule] = useState('');
   const [purpose, setPurpose] = useState('');
+  const [receiptPhotoUrl, setReceiptPhotoUrl] = useState('');
+  const [receiptFileName, setReceiptFileName] = useState('');
+  const [viewingReceiptMed, setViewingReceiptMed] = useState(null);
   const [checkDrug, setCheckDrug] = useState('');
 
   const activeMeds = (patient.medicines || []).filter((m) => m.status === 'active');
@@ -26,6 +29,17 @@ export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine,
     )
   );
 
+  const handleReceiptPick = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    setReceiptFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setReceiptPhotoUrl(typeof reader.result === 'string' ? reader.result : '');
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleAdd = (e) => {
     e.preventDefault();
     if (!name.trim() || !dosage.trim()) return;
@@ -38,11 +52,15 @@ export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine,
       startDate: new Date().toISOString().slice(0, 10),
       status: 'active',
       purpose: purpose.trim() || 'Ongoing therapy',
+      receiptPhotoUrl: receiptPhotoUrl || '',
+      receiptFileName: receiptFileName || '',
     });
     setName('');
     setDosage('');
     setSchedule('');
     setPurpose('');
+    setReceiptPhotoUrl('');
+    setReceiptFileName('');
     setShowAdd(false);
   };
 
@@ -70,6 +88,17 @@ export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine,
             <input className="glass-input" placeholder="Exact Dosage (e.g. 400 mg)" value={dosage} onChange={(e) => setDosage(e.target.value)} required />
             <input className="glass-input" placeholder="Schedule (e.g. Twice daily)" value={schedule} onChange={(e) => setSchedule(e.target.value)} />
             <input className="glass-input" placeholder="Purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <label className="field-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <ImageIcon size={14} color="#3898B3" /> Medical Receipt Photo (Optional — if photo is uploaded, View Receipt appears)
+            </label>
+            <input type="file" accept="image/*" onChange={handleReceiptPick} className="glass-input" />
+            {receiptFileName && (
+              <div style={{ fontSize: '0.76rem', color: '#047857', marginTop: 4 }}>
+                Attached Receipt Photo: {receiptFileName}
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
             <button type="submit" className="btn-primary" style={{ padding: '8px 18px' }}>Save Medication</button>
@@ -162,7 +191,17 @@ export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine,
                 <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: 4 }}>
                   {m.purpose} • By {m.prescribedBy}
                 </div>
-                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                  {m.receiptPhotoUrl && (
+                    <button
+                      type="button"
+                      className="btn-glass"
+                      style={{ padding: '5px 11px', fontSize: '0.76rem', minHeight: 32 }}
+                      onClick={() => setViewingReceiptMed(m)}
+                    >
+                      <Eye size={13} color="#2B829C" /> View Medical Receipt
+                    </button>
+                  )}
                   {m.verificationStatus === 'pending' && onVerifyMedicine && (
                     <button
                       type="button"
@@ -207,12 +246,96 @@ export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine,
                   <div style={{ fontSize: '0.77rem', color: '#64748B', marginTop: 4 }}>
                     {m.purpose} • Started {m.startDate}
                   </div>
+                  {m.receiptPhotoUrl && (
+                    <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="btn-glass"
+                        style={{ padding: '5px 11px', fontSize: '0.76rem', minHeight: 32 }}
+                        onClick={() => setViewingReceiptMed(m)}
+                      >
+                        <Eye size={13} color="#2B829C" /> View Medical Receipt
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             )}
           </div>
         </div>
       </div>
+
+      {/* Medical Receipt Photo + Stored Medicine Details Modal */}
+      {viewingReceiptMed && viewingReceiptMed.receiptPhotoUrl && (
+        <div className="modal-backdrop" onClick={() => setViewingReceiptMed(null)}>
+          <div
+            className="glass-panel-solid modal-content"
+            style={{ maxWidth: 580, padding: 26, position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setViewingReceiptMed(null)}
+              aria-label="Close receipt viewer"
+              style={{
+                position: 'absolute',
+                top: 16,
+                right: 16,
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                border: '1px solid rgba(168,213,229,0.6)',
+                background: 'rgba(255,255,255,0.85)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: '#64748B',
+              }}
+            >
+              <X size={18} />
+            </button>
+
+            <span className="badge badge-aqua" style={{ marginBottom: 8 }}>
+              <ImageIcon size={13} /> Medical Receipt &amp; Stored Medicine Details
+            </span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: 12 }}>
+              {viewingReceiptMed.name} ({viewingReceiptMed.dosage})
+            </h3>
+
+            <div className="glass-subcard" style={{ padding: 14, marginBottom: 14, fontSize: '0.84rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+              <div><strong>Patient:</strong> {patient.fullName} ({patient.id})</div>
+              <div><strong>Dosage:</strong> {viewingReceiptMed.dosage}</div>
+              <div><strong>Schedule:</strong> {viewingReceiptMed.schedule}</div>
+              <div><strong>Purpose:</strong> {viewingReceiptMed.purpose}</div>
+              <div><strong>Prescribed By:</strong> {viewingReceiptMed.prescribedBy}</div>
+              <div><strong>Start Date:</strong> {viewingReceiptMed.startDate}</div>
+            </div>
+
+            <div className="glass-subcard" style={{ padding: 10, textAlign: 'center', marginBottom: 14 }}>
+              <img
+                src={viewingReceiptMed.receiptPhotoUrl}
+                alt={`Medical receipt for ${viewingReceiptMed.name}`}
+                style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 12, objectFit: 'contain' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                {viewingReceiptMed.receiptFileName || 'medical_receipt.jpg'}
+              </span>
+              <a
+                href={viewingReceiptMed.receiptPhotoUrl}
+                download={viewingReceiptMed.receiptFileName || `${viewingReceiptMed.name}_receipt.png`}
+                className="btn-primary"
+                style={{ textDecoration: 'none' }}
+              >
+                <Download size={15} /> Download Receipt Photo
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

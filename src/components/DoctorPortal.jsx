@@ -42,6 +42,7 @@ export default function DoctorPortal({
   const [lookupError, setLookupError] = useState('');
   const [breakGlassReason, setBreakGlassReason] = useState('');
   const [viewingRecord, setViewingRecord] = useState(null);
+  const [viewingReceiptMed, setViewingReceiptMed] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
 
   // Doctor 2-way action forms
@@ -378,6 +379,18 @@ export default function DoctorPortal({
                         <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: 4 }}>
                           {m.schedule} • {m.purpose}
                         </div>
+                        {m.receiptPhotoUrl && (
+                          <div style={{ marginTop: 8 }}>
+                            <button
+                              type="button"
+                              className="btn-glass"
+                              style={{ padding: '4px 10px', fontSize: '0.74rem', minHeight: 30 }}
+                              onClick={() => setViewingReceiptMed(m)}
+                            >
+                              <Eye size={12} color="#2B829C" /> View Medical Receipt
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                 </div>
@@ -559,6 +572,55 @@ export default function DoctorPortal({
         patientName={activePatient?.fullName}
         onClose={() => setViewingRecord(null)}
       />
+
+      {/* Conditional Medical Receipt Photo Modal (Only when photo uploaded) */}
+      {viewingReceiptMed && viewingReceiptMed.receiptPhotoUrl && activePatient && (
+        <div className="modal-backdrop" onClick={() => setViewingReceiptMed(null)}>
+          <div
+            className="glass-panel-solid modal-content"
+            style={{ maxWidth: 560, padding: 26, position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setViewingReceiptMed(null)}
+              aria-label="Close receipt"
+              style={{
+                position: 'absolute',
+                top: 16,
+                right: 16,
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                border: '1px solid rgba(168,213,229,0.6)',
+                background: 'rgba(255,255,255,0.85)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: '#64748B',
+              }}
+            >
+              <X size={18} />
+            </button>
+            <span className="badge badge-aqua" style={{ marginBottom: 8 }}>Medical Receipt Photo</span>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: 10 }}>
+              {viewingReceiptMed.name} ({viewingReceiptMed.dosage})
+            </h3>
+            <div className="glass-subcard" style={{ padding: 12, marginBottom: 12, fontSize: '0.82rem' }}>
+              <div><strong>Patient:</strong> {activePatient.fullName} ({activePatient.id})</div>
+              <div><strong>Schedule:</strong> {viewingReceiptMed.schedule} • <strong>Purpose:</strong> {viewingReceiptMed.purpose}</div>
+            </div>
+            <div className="glass-subcard" style={{ padding: 10, textAlign: 'center' }}>
+              <img
+                src={viewingReceiptMed.receiptPhotoUrl}
+                alt={`Receipt for ${viewingReceiptMed.name}`}
+                style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 12, objectFit: 'contain' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Structured Quick Patient Health History Summary Modal */}
       {showSummary && activePatient && (
