@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { QrCode, AlertTriangle, CheckCircle2, Clock, Radio, UploadCloud, X } from 'lucide-react';
+import { QrCode, AlertTriangle, CheckCircle2, Clock, Radio, UploadCloud, X, Copy, Download, RefreshCw } from 'lucide-react';
+import QRCode from 'qrcode';
 import { t } from '../data/translations';
+import RealQRCode from './RealQRCode';
 
 export default function CareLoopQRTab({
   lang = 'en',
@@ -9,10 +11,56 @@ export default function CareLoopQRTab({
   onCompleteCareLoopViaQR,
 }) {
   const [qrLoop, setQrLoop] = useState(null);
+  const [activeToken, setActiveToken] = useState('');
+  const [copiedToken, setCopiedToken] = useState(false);
   const [labResultNote, setLabResultNote] = useState('Diagnostic test completed within normal clinical range.');
 
   const careLoops = patient.careLoops || [];
   const overdueCount = careLoops.filter((c) => c.status === 'overdue').length;
+
+  const openQrModal = (loop) => {
+    setQrLoop(loop);
+    setActiveToken(loop.qrToken || `QR-GH-${Math.floor(1000 + Math.random() * 8999)}`);
+    setCopiedToken(false);
+  };
+
+  const regenerateToken = () => {
+    if (!qrLoop) return;
+    setActiveToken(`QR-GH-${Math.floor(1000 + Math.random() * 8999)}`);
+  };
+
+  const qrPayload = qrLoop
+    ? JSON.stringify({
+        platform: 'GLOBAL_HEALTH',
+        patientId: patient.id,
+        careLoopId: qrLoop.id,
+        test: qrLoop.title,
+        token: activeToken,
+      })
+    : '';
+
+  const handleDownloadQr = async () => {
+    if (!qrPayload || !qrLoop) return;
+    try {
+      const url = await QRCode.toDataURL(qrPayload, {
+        width: 512,
+        margin: 2,
+        color: { dark: '#1E293B', light: '#FFFFFF' },
+      });
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${activeToken}.png`;
+      a.click();
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCopyToken = () => {
+    navigator.clipboard?.writeText(activeToken);
+    setCopiedToken(true);
+    setTimeout(() => setCopiedToken(false), 1600);
+  };
 
   const handleLabUpload = (e) => {
     e.preventDefault();
@@ -105,7 +153,7 @@ export default function CareLoopQRTab({
                       type="button"
                       className="btn-primary"
                       style={{ padding: '9px 16px', fontSize: '0.84rem' }}
-                      onClick={() => setQrLoop(loop)}
+                      onClick={() => openQrModal(loop)}
                     >
                       <QrCode size={15} /> {t(lang, 'generateLabQR')}
                     </button>
@@ -152,43 +200,37 @@ export default function CareLoopQRTab({
               Show this single-use QR at any external diagnostic center. No EHR integration required.
             </p>
 
-            {/* Clean Stylized QR SVG */}
+            {/* Real Scannable QR Code */}
             <div
               className="glass-subcard"
               style={{
-                width: 170,
-                height: 170,
-                margin: '0 auto 14px',
-                padding: 14,
+                width: 184,
+                height: 184,
+                margin: '0 auto 12px',
+                padding: 10,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: '#FFFFFF',
               }}
             >
-              <svg viewBox="0 0 100 100" width="136" height="136">
-                <rect x="6" y="6" width="26" height="26" rx="4" fill="none" stroke="#1E293B" strokeWidth="5" />
-                <rect x="13" y="13" width="12" height="12" rx="2" fill="#3898B3" />
-                <rect x="68" y="6" width="26" height="26" rx="4" fill="none" stroke="#1E293B" strokeWidth="5" />
-                <rect x="75" y="13" width="12" height="12" rx="2" fill="#3898B3" />
-                <rect x="6" y="68" width="26" height="26" rx="4" fill="none" stroke="#1E293B" strokeWidth="5" />
-                <rect x="13" y="75" width="12" height="12" rx="2" fill="#3898B3" />
-                <rect x="42" y="10" width="8" height="8" fill="#1E293B" />
-                <rect x="54" y="18" width="8" height="8" fill="#1E293B" />
-                <rect x="42" y="42" width="16" height="16" rx="3" fill="#2B829C" />
-                <rect x="10" y="44" width="10" height="8" fill="#1E293B" />
-                <rect x="26" y="44" width="8" height="12" fill="#1E293B" />
-                <rect x="68" y="44" width="10" height="8" fill="#1E293B" />
-                <rect x="82" y="48" width="10" height="10" fill="#1E293B" />
-                <rect x="44" y="68" width="12" height="8" fill="#1E293B" />
-                <rect x="64" y="70" width="10" height="10" fill="#2B829C" />
-                <rect x="80" y="76" width="12" height="14" fill="#1E293B" />
-                <rect x="46" y="84" width="12" height="8" fill="#1E293B" />
-              </svg>
+              <RealQRCode value={qrPayload} size={160} alt={`Lab QR ${activeToken}`} />
             </div>
 
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#2B829C', marginBottom: 16 }}>
-              Token: <code>{qrLoop.qrToken}</code>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#2B829C', marginBottom: 10 }}>
+              Token: <code>{activeToken}</code>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+              <button type="button" className="btn-glass" style={{ padding: '6px 11px', fontSize: '0.76rem', minHeight: 32 }} onClick={handleCopyToken}>
+                <Copy size={12} /> {copiedToken ? t(lang, 'copied') : 'Copy Token'}
+              </button>
+              <button type="button" className="btn-glass" style={{ padding: '6px 11px', fontSize: '0.76rem', minHeight: 32 }} onClick={regenerateToken}>
+                <RefreshCw size={12} /> New QR
+              </button>
+              <button type="button" className="btn-glass" style={{ padding: '6px 11px', fontSize: '0.76rem', minHeight: 32 }} onClick={handleDownloadQr}>
+                <Download size={12} /> Save PNG
+              </button>
             </div>
 
             <form onSubmit={handleLabUpload} className="glass-subcard" style={{ padding: 14, textAlign: 'left' }}>

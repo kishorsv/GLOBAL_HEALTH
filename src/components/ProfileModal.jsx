@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { calculateAge } from '../data/demoData';
 import { t } from '../data/translations';
+import RealQRCode from './RealQRCode';
 
 export default function ProfileModal({ lang = 'en', isOpen, onClose, patient, onUpdatePatient, onLogout }) {
   const [section, setSection] = useState('profile'); // 'profile' | 'privacy'
@@ -223,16 +224,13 @@ export default function ProfileModal({ lang = 'en', isOpen, onClose, patient, on
 
         {showIdQr && (
           <div className="glass-subcard" style={{ padding: 14, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 14 }}>
-            <svg viewBox="0 0 64 64" width="58" height="58" style={{ background: '#FFFFFF', padding: 4, borderRadius: 10, flexShrink: 0 }}>
-              <rect x="4" y="4" width="18" height="18" rx="2" fill="none" stroke="#1E293B" strokeWidth="3.5" />
-              <rect x="9" y="9" width="8" height="8" fill="#3898B3" />
-              <rect x="42" y="4" width="18" height="18" rx="2" fill="none" stroke="#1E293B" strokeWidth="3.5" />
-              <rect x="47" y="9" width="8" height="8" fill="#3898B3" />
-              <rect x="4" y="42" width="18" height="18" rx="2" fill="none" stroke="#1E293B" strokeWidth="3.5" />
-              <rect x="9" y="47" width="8" height="8" fill="#3898B3" />
-              <rect x="28" y="28" width="10" height="10" rx="2" fill="#2B829C" />
-              <rect x="44" y="44" width="14" height="14" fill="#1E293B" />
-            </svg>
+            <div style={{ background: '#FFFFFF', padding: 4, borderRadius: 10, flexShrink: 0 }}>
+              <RealQRCode
+                value={JSON.stringify({ healthId: patient.id, abhaId: patient.abhaId || '', name: patient.fullName })}
+                size={76}
+                alt={`Health ID QR ${patient.id}`}
+              />
+            </div>
             <div style={{ fontSize: '0.8rem' }}>
               <div style={{ fontWeight: 700, color: '#1E293B' }}>Health ID QR: {patient.id}</div>
               <div style={{ color: '#64748B' }}>Scan at partner clinics to verify identity &amp; link CareLoops.</div>
