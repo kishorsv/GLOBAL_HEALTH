@@ -66,8 +66,20 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   const buildLocalDynamicReply = (query) => {
     const q = query.trim().toLowerCase();
 
-    if (q.includes('about') || q.includes('team') || q.includes('hackkshetra') || q.includes('orbit') || q.includes('mysuru')) {
-      return 'GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) was built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, and Yogananda H S from Mysuru Royal Institute of Technology).';
+    if (
+      q.includes('about') ||
+      q.includes('explain') ||
+      q.includes('web') ||
+      q.includes('wed') ||
+      q.includes('site') ||
+      q.includes('platform') ||
+      q.includes('team') ||
+      q.includes('hackkshetra') ||
+      q.includes('orbit') ||
+      q.includes('mysuru') ||
+      q.includes('aishwarya')
+    ) {
+      return 'GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) is a patient-centric digital health documentation, care-continuity, and insurance-readiness platform built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya from Mysuru Royal Institute of Technology).\n\nKey Features:\n• ID-Linked Digital Vault (HealthMemory Timeline) & ReportSense AI with Human Verification\n• Two-Code Consent Doctor Access (30-Min Token + DPDP Sec. 7 Break-Glass) & Audit Log\n• CareLoop Silence Detection & Zero-Integration Lab QR Handshake\n• 1-Click Structured Insurance & FHIR/NHCX Claim Bundles\n• Dedicated Child Health Vault (Ages 0–5) for Female accounts';
     }
 
     if (!currentUser) {

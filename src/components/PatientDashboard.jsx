@@ -586,7 +586,7 @@ export default function PatientDashboard({
                 MediSense AI 2.0 / CareLoop Architecture
               </h2>
               <p style={{ fontSize: '0.94rem', color: '#475569', lineHeight: 1.65, maxWidth: 860, marginBottom: 14 }}>
-                GLOBAL HEALTH is a patient-centric digital health documentation, care-continuity, and insurance-readiness platform built for <strong>Hackkshetra 3.0</strong> by <strong>Team Orbit 3.0</strong> (<strong>Kishor S V</strong>, <strong>Yashas Gowda A V</strong>, and <strong>Yogananda H S</strong> from <strong>Mysuru Royal Institute of Technology</strong>).
+                GLOBAL HEALTH is a patient-centric digital health documentation, care-continuity, and insurance-readiness platform built for <strong>Hackkshetra 3.0</strong> by <strong>Team Orbit 3.0</strong> (<strong>Kishor S V</strong>, <strong>Yashas Gowda A V</strong>, <strong>Yogananda H S</strong>, and <strong>Aishwarya</strong> from <strong>Mysuru Royal Institute of Technology</strong>).
               </p>
               <div className="grid-3">
                 <div className="glass-subcard" style={{ padding: 16 }}>
