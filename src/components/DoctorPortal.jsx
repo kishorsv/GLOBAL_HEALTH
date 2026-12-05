@@ -28,6 +28,7 @@ export default function DoctorPortal({
   doctor,
   patients,
   onLogout,
+  onActivePatientChange,
   onAddCareLoopToPatient,
   onResolveCareGap,
   onLogAuditAccess,
@@ -104,6 +105,7 @@ export default function DoctorPortal({
       return;
     }
     setActivePatientId(found.id);
+    onActivePatientChange?.(found.id);
     setAccessMode('token');
     onLogAuditAccess(found.id, {
       actor: `${doctor.id} (${doctor.hospitalName})`,
@@ -125,6 +127,7 @@ export default function DoctorPortal({
       return;
     }
     setActivePatientId(found.id);
+    onActivePatientChange?.(found.id);
     setAccessMode('break-glass');
     onLogAuditAccess(found.id, {
       actor: `${doctor.id} (${doctor.hospitalName})`,

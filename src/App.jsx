@@ -46,7 +46,13 @@ export default function App() {
 
   // Auth state: null when on public landing page
   const [session, setSession] = useState(null); // { role: 'patient' | 'doctor', id: string }
+  const [doctorUnlockedPatientId, setDoctorUnlockedPatientId] = useState(null);
   const [authModal, setAuthModal] = useState({ open: false, portal: 'patient', mode: 'login' });
+
+  const doctorUnlockedPatient =
+    session?.role === 'doctor' && doctorUnlockedPatientId
+      ? patients.find((p) => p.id === doctorUnlockedPatientId) || null
+      : null;
 
   const currentPatient =
     session?.role === 'patient'
@@ -323,7 +329,11 @@ export default function App() {
             setLang={setLang}
             doctor={currentDoctor}
             patients={patients}
-            onLogout={() => setSession(null)}
+            onActivePatientChange={(pid) => setDoctorUnlockedPatientId(pid)}
+            onLogout={() => {
+              setDoctorUnlockedPatientId(null);
+              setSession(null);
+            }}
             onAddCareLoopToPatient={(patientId, newLoop) =>
               updatePatientById(patientId, (p) => ({
                 ...p,
@@ -420,6 +430,7 @@ export default function App() {
           lang={lang}
           currentUser={currentPatient || currentDoctor}
           userRole={session?.role || null}
+          unlockedPatient={doctorUnlockedPatient}
         />
       </div>
     </>

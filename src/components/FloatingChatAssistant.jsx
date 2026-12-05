@@ -35,7 +35,7 @@ const INITIAL_GREETING = {
   te: 'నమస్కారం! నేను నేరుగా Gemini బ్యాకెండ్‌కు కనెక్ట్ అయ్యాను. తెలుగులో ఏ ప్రశ్నైనా అడగండి.',
 };
 
-export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
+export default function FloatingChatAssistant({ lang, currentUser, userRole, unlockedPatient = null }) {
   const [open, setOpen] = useState(false);
   const [chatLang, setChatLang] = useState(lang || 'en');
   const [input, setInput] = useState('');
@@ -159,6 +159,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             abhaId: currentUser.abhaId,
             consentToken: currentUser.consentToken,
             consents: currentUser.consents,
+            hospitalName: currentUser.hospitalName,
+            staffRole: currentUser.staffRole,
+            department: currentUser.department,
+            registrationId: currentUser.registrationId,
             records: currentUser.records,
             medicines: currentUser.medicines,
             careLoops: currentUser.careLoops,
@@ -167,6 +171,29 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             policyNumber: currentUser.policyNumber,
             auditLog: currentUser.auditLog,
           },
+          unlockedPatient:
+            userRole === 'doctor' && unlockedPatient
+              ? {
+                  id: unlockedPatient.id,
+                  fullName: unlockedPatient.fullName,
+                  dob: unlockedPatient.dob,
+                  gender: unlockedPatient.gender,
+                  bloodGroup: unlockedPatient.bloodGroup,
+                  phone: unlockedPatient.phone,
+                  email: unlockedPatient.email,
+                  address: unlockedPatient.address,
+                  emergencyContact: unlockedPatient.emergencyContact,
+                  abhaId: unlockedPatient.abhaId,
+                  consentToken: unlockedPatient.consentToken,
+                  records: unlockedPatient.records,
+                  medicines: unlockedPatient.medicines,
+                  careLoops: unlockedPatient.careLoops,
+                  children: unlockedPatient.gender === 'Female' ? unlockedPatient.children : undefined,
+                  insuranceProvider: unlockedPatient.insuranceProvider,
+                  policyNumber: unlockedPatient.policyNumber,
+                  auditLog: unlockedPatient.auditLog,
+                }
+              : null,
         })
       : null;
 
