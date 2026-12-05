@@ -13,7 +13,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import { MedicalPhotoFrame, MEDICAL_PHOTOS } from './MedicalPhotos';
+import { MedicalPhotoFrame, AutoSlideShowcase, MEDICAL_PHOTOS } from './MedicalPhotos';
 import { LANGUAGES, t } from '../data/translations';
 
 export default function LandingPage({
@@ -339,11 +339,34 @@ export default function LandingPage({
       <section id="careloop-insurance" className="container" style={{ marginTop: 24 }}>
         <div className="grid-2">
           <div className="glass-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <MedicalPhotoFrame
-              src={MEDICAL_PHOTOS.clinicalCare}
-              alt="Clinical diagnostic care and follow-up monitoring"
+            <AutoSlideShowcase
               height={220}
-              objectPosition="center 12%"
+              intervalMs={2600}
+              slides={[
+                {
+                  type: 'photo',
+                  src: MEDICAL_PHOTOS.clinicalCare,
+                  alt: 'Indian doctor monitoring follow-ups',
+                  objectPosition: 'center 12%',
+                  caption: 'CareGap Radar • Live Follow-Up Guard',
+                },
+                {
+                  type: 'card',
+                  badge: 'CareLoop Closure Engine',
+                  badgeClass: 'badge-amber',
+                  title: 'Automated +48h Silence Detection',
+                  subtitle: 'Alerts both patient & hospital team immediately when a lab test or referral due date passes.',
+                  pills: ['2D Echo Tracking', 'HbA1c Reminder', 'Zero Dropped Tests'],
+                },
+                {
+                  type: 'card',
+                  badge: 'Zero-Integration Lab QR',
+                  badgeClass: 'badge-aqua',
+                  title: '1-Scan External Lab Upload',
+                  subtitle: 'Any neighborhood diagnostic center scans the single-use QR token to upload results directly.',
+                  pills: ['QR-GH-1001', 'No EHR Needed', 'Instant Sync'],
+                },
+              ]}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div>
@@ -358,11 +381,34 @@ export default function LandingPage({
           </div>
 
           <div className="glass-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <MedicalPhotoFrame
-              src={MEDICAL_PHOTOS.motherChild}
-              alt="Mother and child pediatric healthcare"
+            <AutoSlideShowcase
               height={220}
-              objectPosition="center 20%"
+              intervalMs={3000}
+              slides={[
+                {
+                  type: 'photo',
+                  src: MEDICAL_PHOTOS.motherChild,
+                  alt: 'Indian patient consultation and family care',
+                  objectPosition: 'center 20%',
+                  caption: 'Indian Family & Pediatric Vault',
+                },
+                {
+                  type: 'card',
+                  badge: 'DPDP Sec. 9 Minor Shield',
+                  badgeClass: 'badge-emerald',
+                  title: 'Child Health Vault (Ages 0–5)',
+                  subtitle: 'Dedicated vaccination schedules, growth checkups, and pediatric prescriptions for mothers.',
+                  pills: ['Zero Tracking', 'Vaccines & Boosters', 'Allergy Alerts'],
+                },
+                {
+                  type: 'card',
+                  badge: 'NHCX & FHIR R4 Ready',
+                  badgeClass: 'badge-aqua',
+                  title: '1-Click Structured Claim Packet',
+                  subtitle: 'Compiles Staff-Verified reports, exact dosages, and timelines into an insurance-ready bundle.',
+                  pills: ['JSON Packet', 'FHIR Claim Bundle', '100% Ready'],
+                },
+              ]}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div>
