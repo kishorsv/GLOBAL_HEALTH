@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { X, Send, Mic, MicOff, Volume2, VolumeX, KeyRound } from 'lucide-react';
 import { BrandIcon } from './BrandLogo';
 import { LANGUAGES, t } from '../data/translations';
 import { calculateAge, calculateChildAgeText, DRUG_INTERACTIONS } from '../data/demoData';
@@ -169,7 +169,17 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [voiceStatus, setVoiceStatus] = useState('');
+  const [showKeyBox, setShowKeyBox] = useState(false);
+  const [customApiKey, setCustomApiKey] = useState(() => {
+    try {
+      return localStorage.getItem('global_health_gemini_key') || '';
+    } catch {
+      return '';
+    }
+  });
   const recognitionRef = useRef(null);
+
+  const activeGeminiKey = import.meta.env.VITE_GEMINI_API_KEY || customApiKey.trim();
 
   useEffect(() => {
     setChatLang(lang || 'en');
@@ -397,37 +407,51 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     return L.summary(p, activeMeds.length, records.length, pendingLoops.length);
   };
 
-  const callGeminiOrFallback = async (userText, targetLang) => {
+  const callGeminiOrFallback = async (userText, targetLang, history = []) => {
     if (!currentUser) {
       return (LOCALIZED_REPLIES[targetLang] || LOCALIZED_REPLIES.en).publicInfo(userText);
     }
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    const apiKey = activeGeminiKey;
     if (!apiKey) {
       return buildLocalDynamicReply(userText, targetLang);
     }
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     try {
       const contextPayload = JSON.stringify({
         role: userRole,
         profile: {
           id: currentUser.id,
           fullName: currentUser.fullName,
+          dob: currentUser.dob,
           gender: currentUser.gender,
           bloodGroup: currentUser.bloodGroup,
+          phone: currentUser.phone,
+          email: currentUser.email,
+          address: currentUser.address,
+          emergencyContact: currentUser.emergencyContact,
           abhaId: currentUser.abhaId,
+          consentToken: currentUser.consentToken,
           records: currentUser.records,
           medicines: currentUser.medicines,
           careLoops: currentUser.careLoops,
           children: currentUser.gender === 'Female' ? currentUser.children : undefined,
           insuranceProvider: currentUser.insuranceProvider,
           policyNumber: currentUser.policyNumber,
+          auditLog: currentUser.auditLog,
         },
       });
 
       const targetLanguage = LANG_NAME[targetLang] || 'English';
+      const recentTurns = history
+        .slice(-6)
+        .map((m) => ({
+          role: m.sender === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }],
+        }));
+
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
           signal: controller.signal,
@@ -436,11 +460,11 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             systemInstruction: {
               parts: [
                 {
-                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 Voice & Chat Assistant. Respond STRICTLY and ONLY in ${targetLanguage}. Answer concisely and accurately using ONLY this live user context: ${contextPayload}. Never diagnose or prescribe.`,
+                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant powered by Gemini. Respond STRICTLY and ONLY in ${targetLanguage} (do not mix languages). Solve and answer the user's exact question directly, clearly, and concisely using ONLY the logged-in user's stored account data below. If a detail is not in their stored data, say so clearly. Never provide a medical diagnosis or prescribe new drugs.\n\nUSER STORED DATA:\n${contextPayload}`,
                 },
               ],
             },
-            contents: [{ role: 'user', parts: [{ text: userText }] }],
+            contents: [...recentTurns, { role: 'user', parts: [{ text: userText }] }],
           }),
         }
       );
@@ -459,9 +483,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     const clean = text.trim();
     if (!clean || loading) return;
     const effectiveLang = detectScriptLanguage(clean, chatLang);
+    const snapshot = [...messages];
     setMessages((prev) => [...prev, { sender: 'user', text: clean }]);
     setLoading(true);
-    const reply = await callGeminiOrFallback(clean, effectiveLang);
+    const reply = await callGeminiOrFallback(clean, effectiveLang, snapshot);
     setMessages((prev) => [...prev, { sender: 'ai', text: reply }]);
     setLoading(false);
     speakReply(reply, effectiveLang);
@@ -568,11 +593,30 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
                   {t(chatLang, 'chatTitle')}
                 </div>
                 <div style={{ fontSize: '0.68rem', opacity: 0.9 }}>
-                  {currentUser ? `${currentUser.fullName} (${currentUser.id})` : t(chatLang, 'chatPublicGuide')}
+                  {currentUser ? `${currentUser.fullName} (${currentUser.id})` : t(chatLang, 'chatPublicGuide')} • {activeGeminiKey ? 'Gemini Live' : 'Smart Local'}
                 </div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <button
+                type="button"
+                onClick={() => setShowKeyBox(!showKeyBox)}
+                title="Connect Gemini API Key"
+                style={{
+                  background: activeGeminiKey ? 'rgba(16,185,129,0.35)' : 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: 28,
+                  height: 28,
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <KeyRound size={14} />
+              </button>
               <select
                 aria-label="Voice & Reply Language"
                 value={chatLang}
@@ -638,6 +682,36 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
               </button>
             </div>
           </div>
+
+          {/* Optional In-UI Gemini API Key Setup */}
+          {showKeyBox && (
+            <div style={{ padding: '10px 12px', background: 'rgba(234,244,248,0.9)', borderBottom: '1px solid rgba(168,213,229,0.6)', display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="password"
+                className="glass-input"
+                style={{ padding: '6px 10px', fontSize: '0.76rem', minHeight: 32 }}
+                placeholder="Paste Gemini API Key (AIza...)"
+                value={customApiKey}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomApiKey(val);
+                  try {
+                    localStorage.setItem('global_health_gemini_key', val.trim());
+                  } catch {
+                    // ignore
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ padding: '6px 10px', fontSize: '0.74rem', minHeight: 32 }}
+                onClick={() => setShowKeyBox(false)}
+              >
+                Save
+              </button>
+            </div>
+          )}
 
           {/* Messages */}
           <div style={{ flex: 1, padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
