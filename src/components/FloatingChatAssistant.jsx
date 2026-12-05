@@ -1,19 +1,67 @@
-import React, { useState } from 'react';
-import { X, Send } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { X, Send, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { BrandIcon } from './BrandLogo';
 import { t } from '../data/translations';
 import { calculateAge, calculateChildAgeText, DRUG_INTERACTIONS } from '../data/demoData';
+
+const SPEECH_LOCALE = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  kn: 'kn-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+};
+
+const LANG_NAME = {
+  en: 'English',
+  hi: 'Hindi',
+  kn: 'Kannada',
+  ta: 'Tamil',
+  te: 'Telugu',
+};
 
 export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const recognitionRef = useRef(null);
+
   const [messages, setMessages] = useState([
     {
       sender: 'ai',
-      text: 'Hello! Ask me anything specific about your medications, dosages, lab reports, CareLoops, child health, or insurance packet.',
+      text: 'Hello! Ask or speak to me in English, Hindi, Kannada, Tamil, or Telugu about your medications, dosages, lab reports, CareLoops, child health, or insurance packet.',
     },
   ]);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop?.();
+      window.speechSynthesis?.cancel?.();
+    };
+  }, []);
+
+  const speakReply = (text) => {
+    if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[•⚠️]/g, '').replace(/\n+/g, '. ');
+      const utter = new SpeechSynthesisUtterance(clean);
+      const targetLocale = SPEECH_LOCALE[lang] || 'en-IN';
+      utter.lang = targetLocale;
+      const voices = window.speechSynthesis.getVoices();
+      const matched =
+        voices.find((v) => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(lang));
+      if (matched) utter.voice = matched;
+      utter.rate = 1.0;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore TTS errors on unsupported browsers
+    }
+  };
 
   const buildLocalDynamicReply = (query) => {
     const q = query.trim().toLowerCase();
@@ -23,7 +71,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     }
 
     if (!currentUser) {
-      return `You asked: "${query}". You are currently viewing the public home page. Sign in as GH-PAT-1001 (or GH-PAT-1002 for Mother & Child 0–5, or DOC-4421 for Doctor Portal) so I can answer directly from live health records.`;
+      return `You asked: "${query}". You are currently viewing the public home page. Sign in as GH-PAT-1001 (or GH-PAT-1002, or DOC-4421) so I can answer directly from live health records.`;
     }
 
     if (userRole === 'doctor') {
@@ -38,13 +86,13 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     const pendingLoops = loops.filter((c) => c.status !== 'completed');
     const overdueLoops = loops.filter((c) => c.status === 'overdue');
 
-    // 1. Check if user asked about a specific medication by name
+    // 1. Specific medication by name
     const matchedMed = meds.find((m) => q.includes(m.name.toLowerCase().split(' ')[0]));
     if (matchedMed) {
       return `${matchedMed.name}: Dosage is ${matchedMed.dosage}, schedule "${matchedMed.schedule}" (Purpose: ${matchedMed.purpose}). Status: ${matchedMed.status.toUpperCase()} (${matchedMed.verificationStatus === 'pending' ? 'Pending Staff Verification' : 'Staff Verified'}). Prescribed by ${matchedMed.prescribedBy}.`;
     }
 
-    // 2. Check if user asked about drug interactions with a specific drug
+    // 2. Drug interactions
     const interactionMatch = DRUG_INTERACTIONS.find((rule) =>
       rule.pair.some((kw) => q.includes(kw.toLowerCase()))
     );
@@ -63,7 +111,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
       return `No known conflicts found for "${query}" against your ${activeMeds.length} active medication(s).`;
     }
 
-    // 3. Check if user asked about a specific report / lab metric
+    // 3. Specific report / lab metric
     const matchedRec = records.find(
       (r) =>
         q.includes(r.title.toLowerCase().split(' ')[0]) ||
@@ -74,22 +122,33 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
       return `Report "${matchedRec.title}" (${matchedRec.date} at ${matchedRec.facility}):\n${matchedRec.summary}\nFindings: ${matchedRec.findings.join(' | ')}\nStatus: ${matchedRec.status === 'verified' ? 'Staff Verified' : 'Pending Staff Verification'}.`;
     }
 
-    // 4. Medications general query
-    if (q.includes('med') || q.includes('drug') || q.includes('dosage') || q.includes('pill') || q.includes('दवा') || q.includes('ಔಷಧ') || q.includes('மருந்து') || q.includes('మందు')) {
+    // 4. Medications (multi-language keywords)
+    if (
+      q.includes('med') || q.includes('drug') || q.includes('dosage') || q.includes('pill') ||
+      q.includes('दवा') || q.includes('गोली') || q.includes('ಔಷಧ') || q.includes('ಮಾತ್ರೆ') ||
+      q.includes('மருந்து') || q.includes('மாத்திரை') || q.includes('మందు')
+    ) {
       if (activeMeds.length === 0) return `${p.fullName}, you currently have no active medications on file.`;
       return `${p.fullName}, your ${activeMeds.length} active medication(s):\n` +
         activeMeds.map((m) => `• ${m.name} (${m.dosage}) — ${m.schedule}`).join('\n');
     }
 
-    // 5. CareLoop / QR / due / alert query
-    if (q.includes('careloop') || q.includes('follow') || q.includes('qr') || q.includes('alert') || q.includes('due') || q.includes('overdue') || q.includes('केयरलूप') || q.includes('ಕೇರ್')) {
+    // 5. CareLoop / QR / due / alert (multi-language keywords)
+    if (
+      q.includes('careloop') || q.includes('follow') || q.includes('qr') || q.includes('alert') || q.includes('due') ||
+      q.includes('केयरलूप') || q.includes('ಕೇರ್') || q.includes('கேர்லூப்') || q.includes('కేర్')
+    ) {
       if (pendingLoops.length === 0) return `All ${loops.length} of your CareLoops are closed and verified!`;
       return `${overdueLoops.length > 0 ? `⚠️ ${overdueLoops.length} Overdue CareGap Alert(s)!\n` : ''}` +
         pendingLoops.map((c) => `• ${c.title} — Due ${c.dueDate} (${c.status.toUpperCase()}, QR: ${c.qrToken})`).join('\n');
     }
 
-    // 6. Child health query
-    if (q.includes('child') || q.includes('baby') || q.includes('vaccin') || q.includes('kid') || q.includes('ananya') || q.includes('बाल') || q.includes('ಮಗು') || q.includes('குழந்தை') || q.includes('శిశు')) {
+    // 6. Child health (multi-language keywords)
+    if (
+      q.includes('child') || q.includes('baby') || q.includes('vaccin') || q.includes('kid') || q.includes('ananya') ||
+      q.includes('बच्च') || q.includes('बाल') || q.includes('ಮಗು') || q.includes('ಮಕ್ಕಳ') ||
+      q.includes('குழந்தை') || q.includes('శిశు') || q.includes('పిల్ల')
+    ) {
       if (p.gender !== 'Female') {
         return `Child Health (Ages 0–5) is only enabled for Female patient profiles (current profile gender: ${p.gender}).`;
       }
@@ -104,25 +163,30 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
         .join('\n');
     }
 
-    // 7. Insurance / FHIR query
-    if (q.includes('insur') || q.includes('claim') || q.includes('packet') || q.includes('fhir') || q.includes('nhcx') || q.includes('बीमा') || q.includes('ವಿಮೆ') || q.includes('காப்பீடு') || q.includes('బీమా')) {
+    // 7. Insurance / FHIR (multi-language keywords)
+    if (
+      q.includes('insur') || q.includes('claim') || q.includes('packet') || q.includes('fhir') || q.includes('nhcx') ||
+      q.includes('बीमा') || q.includes('ವಿಮೆ') || q.includes('காப்பீடு') || q.includes('బీమా')
+    ) {
       return `Insurance for ${p.fullName}: ${p.insuranceProvider} (Policy: ${p.policyNumber}). You have ${records.filter((r) => r.status === 'verified').length} Staff-Verified report(s) and ${activeMeds.length} active med(s) ready for 1-click JSON or FHIR/NHCX bundle export.`;
     }
 
-    // 8. Profile / ABHA / Consent / Audit query
+    // 8. Profile / ABHA / Consent / Audit
     if (q.includes('abha') || q.includes('token') || q.includes('consent') || q.includes('audit') || q.includes('blood') || q.includes('age') || q.includes('id')) {
-      return `Identity for ${p.fullName}: Health ID ${p.id}, ABHA ID ${p.abhaId || 'Not linked'}, Age ${calculateAge(p.dob)} yrs, Blood Group ${p.bloodGroup}. Active 30-min Doctor Token: ${p.consentToken}. Audit Log entries: ${(p.auditLog || []).length}.`;
+      return `Identity for ${p.fullName}: Health ID ${p.id}, ABHA ID ${p.abhaId || 'Not linked'}, Age ${calculateAge(p.dob)} yrs, Blood Group ${p.bloodGroup}. Active 30-min Doctor Token: ${p.consentToken || 'Revoked'}. Audit Log entries: ${(p.auditLog || []).length}.`;
     }
 
-    // 9. General report summary
-    if (q.includes('record') || q.includes('report') || q.includes('lab') || q.includes('history') || q.includes('रिपोर्ट') || q.includes('ವರದಿ')) {
+    // 9. Reports (multi-language keywords)
+    if (
+      q.includes('record') || q.includes('report') || q.includes('lab') || q.includes('history') ||
+      q.includes('रिपोर्ट') || q.includes('ವರದಿ') || q.includes('அறிக்கை') || q.includes('రిపోర్ట్')
+    ) {
       const latest = records[0];
       return latest
         ? `You have ${records.length} record(s). Latest: "${latest.title}" (${latest.date}, ${latest.facility}) — ${latest.summary}`
         : 'No medical records uploaded yet. Open Medical Record to upload via ReportSense AI.';
     }
 
-    // 10. Specific fallback tailored to their actual live data + question
     const sampleMed = activeMeds[0]?.name || 'your medications';
     const sampleLoop = pendingLoops[0]?.title || 'your CareLoops';
     return `For ${p.fullName} (${p.id}) regarding "${query}":\n• ${activeMeds.length} active med(s) (e.g., ${sampleMed})\n• ${records.length} medical report(s)\n• ${pendingLoops.length} open CareLoop(s) (e.g., ${sampleLoop})\nTry asking about a specific medicine, report, due date, or insurance packet!`;
@@ -153,6 +217,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
           })
         : 'Public visitor (not logged in).';
 
+      const targetLanguage = LANG_NAME[lang] || 'English';
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
         {
@@ -162,7 +227,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             systemInstruction: {
               parts: [
                 {
-                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant. Answer concisely and accurately using ONLY this live user context: ${contextPayload}. Never diagnose or prescribe. Remind briefly if needed that this is a workflow & record coordination assistant.`,
+                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Voice & Chat Assistant. Understand the user's message in any language (English, Hindi, Kannada, Tamil, Telugu, etc.) and reply in ${targetLanguage} (or match the user's spoken language) concisely and accurately using ONLY this live user context: ${contextPayload}. Never diagnose or prescribe.`,
                 },
               ],
             },
@@ -179,16 +244,75 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     }
   };
 
+  const processMessage = async (text) => {
+    const clean = text.trim();
+    if (!clean || loading) return;
+    setMessages((prev) => [...prev, { sender: 'user', text: clean }]);
+    setLoading(true);
+    const reply = await callGeminiOrFallback(clean);
+    setMessages((prev) => [...prev, { sender: 'ai', text: reply }]);
+    setLoading(false);
+    speakReply(reply);
+  };
+
   const handleSend = async (e, customPrompt) => {
     if (e) e.preventDefault();
     const text = (customPrompt || input).trim();
     if (!text || loading) return;
     if (!customPrompt) setInput('');
-    setMessages((prev) => [...prev, { sender: 'user', text }]);
-    setLoading(true);
-    const reply = await callGeminiOrFallback(text);
-    setMessages((prev) => [...prev, { sender: 'ai', text: reply }]);
-    setLoading(false);
+    await processMessage(text);
+  };
+
+  const toggleVoiceInput = () => {
+    if (listening) {
+      recognitionRef.current?.stop?.();
+      setListening(false);
+      setVoiceStatus('');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setVoiceStatus('Voice input not supported in this browser. Please type your message.');
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = SPEECH_LOCALE[lang] || 'en-IN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setListening(true);
+        setVoiceStatus(`Listening (${LANG_NAME[lang] || 'English'})...`);
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        setListening(false);
+        setVoiceStatus('');
+        if (transcript.trim()) {
+          setInput('');
+          processMessage(transcript);
+        }
+      };
+
+      recognition.onerror = () => {
+        setListening(false);
+        setVoiceStatus('Could not capture voice. Please check mic permissions.');
+      };
+
+      recognition.onend = () => {
+        setListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setListening(false);
+      setVoiceStatus('Microphone unavailable.');
+    }
   };
 
   return (
@@ -197,9 +321,9 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
         <div
           className="glass-panel-solid"
           style={{
-            width: 360,
+            width: 370,
             maxWidth: 'calc(100vw - 32px)',
-            height: 465,
+            height: 485,
             marginBottom: 12,
             display: 'flex',
             flexDirection: 'column',
@@ -226,24 +350,49 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              style={{
-                background: 'rgba(255,255,255,0.2)',
-                border: 'none',
-                borderRadius: '50%',
-                width: 28,
-                height: 28,
-                color: '#FFFFFF',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <X size={15} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !voiceEnabled;
+                  setVoiceEnabled(next);
+                  if (!next) window.speechSynthesis?.cancel?.();
+                }}
+                title={voiceEnabled ? 'Mute Voice Replies' : 'Enable Voice Replies'}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: 28,
+                  height: 28,
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {voiceEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: 28,
+                  height: 28,
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
 
           {/* Messages */}
@@ -275,6 +424,11 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
                 Checking your live records...
               </div>
             )}
+            {voiceStatus && (
+              <div style={{ fontSize: '0.77rem', color: '#2B829C', fontWeight: 600 }}>
+                {voiceStatus}
+              </div>
+            )}
           </div>
 
           {/* Quick Chips */}
@@ -297,7 +451,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             {t(lang, 'chatDisclaimer')}
           </div>
 
-          {/* Input */}
+          {/* Input + Voice Mic Button */}
           <form
             onSubmit={handleSend}
             style={{
@@ -306,8 +460,19 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
               display: 'flex',
               gap: 8,
               background: 'rgba(255,255,255,0.65)',
+              alignItems: 'center',
             }}
           >
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              title={`Voice Input (${LANG_NAME[lang] || 'English'})`}
+              aria-label="Voice Assistant Input"
+              className={listening ? 'btn-danger-glass' : 'btn-glass'}
+              style={{ padding: '8px 10px', minHeight: 38, borderRadius: '50%' }}
+            >
+              {listening ? <MicOff size={16} /> : <Mic size={16} color="#2B829C" />}
+            </button>
             <input
               className="glass-input"
               style={{ padding: '8px 12px', fontSize: '0.84rem' }}
