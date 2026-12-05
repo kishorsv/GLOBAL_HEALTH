@@ -15,7 +15,7 @@ export const MEDICAL_PHOTOS = {
   doctorAvatar: '/images/indian-doctor-avatar.jpg',
 };
 
-export function MedicalPhotoFrame({ src, alt, height = 280, badge }) {
+export function MedicalPhotoFrame({ src, alt, height = 280, badge, objectPosition = 'center 20%' }) {
   const [imgSrc, setImgSrc] = useState(src);
 
   return (
@@ -38,6 +38,7 @@ export function MedicalPhotoFrame({ src, alt, height = 280, badge }) {
           width: '100%',
           height: '100%',
           objectFit: 'cover',
+          objectPosition,
           display: 'block',
         }}
       />

@@ -342,7 +342,8 @@ export default function LandingPage({
             <MedicalPhotoFrame
               src={MEDICAL_PHOTOS.clinicalCare}
               alt="Clinical diagnostic care and follow-up monitoring"
-              height={165}
+              height={220}
+              objectPosition="center 12%"
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div>
@@ -360,7 +361,8 @@ export default function LandingPage({
             <MedicalPhotoFrame
               src={MEDICAL_PHOTOS.motherChild}
               alt="Mother and child pediatric healthcare"
-              height={165}
+              height={220}
+              objectPosition="center 20%"
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
               <div>
