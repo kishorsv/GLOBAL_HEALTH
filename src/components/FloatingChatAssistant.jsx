@@ -34,7 +34,7 @@ const LOCALIZED_REPLIES = {
     about: (name) =>
       `GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) is a patient-centric digital health vault, care-continuity, and insurance platform built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya — Mysuru Royal Institute of Technology).`,
     publicInfo: (q) =>
-      `You asked: "${q}". Please sign in as GH-PAT-1001, GH-PAT-1002, or DOC-4421 to view live records.`,
+      `Please log in first to ask about your health records, medications, CareLoops, or insurance. No data is shown before login.`,
     doctorInfo: (doc, q) =>
       `Signed in as ${doc.fullName} (${doc.staffRole}, ${doc.hospitalName}). Regarding "${q}": unlock any patient using Health ID or ABHA ID + 30-Min Token.`,
     noMeds: (name) => `${name}, you currently have no active medications.`,
@@ -59,8 +59,8 @@ const LOCALIZED_REPLIES = {
     greeting: 'ನಮಸ್ಕಾರ! ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ. ನಿಮ್ಮ ಧ್ವನಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಇನ್‌ಪುಟ್ ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಭರ್ತಿಯಾಗುತ್ತದೆ.',
     about: () =>
       'GLOBAL HEALTH (ಮೆಡಿಸೆನ್ಸ್ AI 2.0 / ಕೇರ್‌ಲೂಪ್) ಹ್ಯಾಕ್‌ಕ್ಷೇತ್ರ 3.0 ಗಾಗಿ Team Orbit 3.0 (ಕಿಶೋರ್ ಎಸ್ ವಿ, ಯಶಸ್ ಗೌಡ ಎ ವಿ, ಯೋಗಾನಂದ ಎಚ್ ಎಸ್, ಐಶ್ವರ್ಯ — ಮೈಸೂರು ರಾಯಲ್ ಇನ್‌ಸ್ಟಿಟ್ಯೂಟ್ ಆಫ್ ಟೆಕ್ನಾಲಜಿ) ನಿರ್ಮಿಸಿದ ಡಿಜಿಟಲ್ ಆರೋಗ್ಯ ವಾಲ್ಟ್ ಮತ್ತು ಕೇರ್‌ಲೂಪ್ ವೇದಿಕೆಯಾಗಿದೆ.',
-    publicInfo: (q) =>
-      `ನಿಮ್ಮ ಪ್ರಶ್ನೆ: "${q}". ಲೈವ್ ದಾಖಲೆಗಳನ್ನು ನೋಡಲು ದಯವಿಟ್ಟು GH-PAT-1001 ಅಥವಾ DOC-4421 ಮೂಲಕ ಲಾಗಿನ್ ಆಗಿ.`,
+    publicInfo: () =>
+      `ದಯವಿಟ್ಟು ಮೊದಲು ಲಾಗಿನ್ ಆಗಿ. ಲಾಗಿನ್ ಆದ ನಂತರ ಮಾತ್ರ ನಿಮ್ಮ ಸಂಗ್ರಹಿಸಿದ ಆರೋಗ್ಯ ದಾಖಲೆಗಳ ಮಾಹಿತಿಯನ್ನು ನೀಡಲಾಗುತ್ತದೆ.`,
     doctorInfo: (doc, q) =>
       `${doc.fullName} (${doc.hospitalName}) ಆಗಿ ಲಾಗಿನ್ ಆಗಿದ್ದೀರಿ. "${q}" ಕುರಿತು ರೋಗಿಯ ಹೆಲ್ತ್ ID ಮತ್ತು 30-ನಿಮಿಷದ ಟೋಕನ್ ಬಳಸಿ ದಾಖಲೆ ತೆರೆಯಿರಿ.`,
     noMeds: (name) => `${name}, ಪ್ರಸ್ತುತ ಯಾವುದೇ ಸಕ್ರಿಯ ಔಷಧಿಗಳಿಲ್ಲ.`,
@@ -85,8 +85,8 @@ const LOCALIZED_REPLIES = {
     greeting: 'नमस्ते! हिंदी में बोलें या टाइप करें। आपकी आवाज़ अपने आप इनपुट बॉक्स में भर जाएगी।',
     about: () =>
       'GLOBAL HEALTH (मेडीसेंस AI 2.0 / केयरलूप) Hackkshetra 3.0 के लिए Team Orbit 3.0 (किशोर एस वी, यशस गौड़ा ए वी, योगानंद एच एस, ऐश्वर्या — मैसूरु रॉयल इंस्टीट्यूट ऑफ टेक्नोलॉजी) द्वारा बनाया गया डिजिटल स्वास्थ्य वॉल्ट है।',
-    publicInfo: (q) =>
-      `आपका प्रश्न: "${q}". लाइव रिकॉर्ड देखने के लिए कृपया GH-PAT-1001 या DOC-4421 से लॉगिन करें।`,
+    publicInfo: () =>
+      `कृपया पहले लॉगिन करें। लॉगिन के बाद ही आपके खाते में संग्रहीत स्वास्थ्य डेटा से जानकारी दी जाएगी।`,
     doctorInfo: (doc, q) =>
       `${doc.fullName} (${doc.hospitalName}) के रूप में साइन इन हैं। "${q}" के लिए मरीज़ की हेल्थ ID और 30-मिनट टोकन से रिकॉर्ड खोलें।`,
     noMeds: (name) => `${name}, वर्तमान में कोई सक्रिय दवा नहीं है।`,
@@ -111,8 +111,8 @@ const LOCALIZED_REPLIES = {
     greeting: 'வணக்கம்! தமிழில் பேசுங்கள் அல்லது தட்டச்சு செய்யுங்கள். உங்கள் குரல் தானாகவே உள்ளீட்டுப் பெட்டியில் நிரப்பப்படும்.',
     about: () =>
       'GLOBAL HEALTH (மெடிசென்ஸ் AI 2.0 / கேர்லூப்) Hackkshetra 3.0 க்காக Team Orbit 3.0 (கிஷோர் எஸ் வி, யஷஸ் கவுடா ஏ வி, யோகானந்தா எச் எஸ், ஐஸ்வர்யா — மைசூரு ராயல் இன்ஸ்டிடியூட் ஆஃப் டெக்னாலஜி) உருவாக்கிய டிஜிட்டல் சுகாதார வால்ட் ஆகும்.',
-    publicInfo: (q) =>
-      `உங்கள் கேள்வி: "${q}". நேரடி பதிவுகளைப் பார்க்க GH-PAT-1001 அல்லது DOC-4421 மூலம் உள்நுழையவும்.`,
+    publicInfo: () =>
+      `தயவுசெய்து முதலில் உள்நுழையவும். உள்நுழைந்த பிறகு மட்டுமே உங்கள் கணக்கில் சேமிக்கப்பட்ட தரவுகளிலிருந்து பதில் அளிக்கப்படும்.`,
     doctorInfo: (doc, q) =>
       `${doc.fullName} (${doc.hospitalName}) ஆக உள்நுழைந்துள்ளீர்கள். "${q}" தொடர்பாக நோயாளியின் ஹெல்த் ID மற்றும் 30-நிமிட டோக்கனைப் பயன்படுத்தவும்.`,
     noMeds: (name) => `${name}, தற்போது செயலில் உள்ள மருந்துகள் எதுவும் இல்லை.`,
@@ -137,8 +137,8 @@ const LOCALIZED_REPLIES = {
     greeting: 'నమస్కారం! తెలుగులో మాట్లాడండి లేదా టైప్ చేయండి. మీ వాయిస్ ఆటోమేటిక్‌గా ఇన్‌పుట్ బాక్స్‌లో నింపబడుతుంది.',
     about: () =>
       'GLOBAL HEALTH (మెడిసెన్స్ AI 2.0 / కేర్‌లూప్) Hackkshetra 3.0 కోసం Team Orbit 3.0 (కిషోర్ ఎస్ వి, యశస్ గౌడ ఎ వి, యోగానంద హెచ్ ఎస్, ఐశ్వర్య — మైసూరు రాయల్ ఇన్‌స్టిట్యూట్ ఆఫ్ టెక్నాలజీ) నిర్మించిన డిజిటల్ ఆరోగ్య వాల్ట్.',
-    publicInfo: (q) =>
-      `మీ ప్రశ్న: "${q}". లైవ్ రికార్డులు చూడటానికి GH-PAT-1001 లేదా DOC-4421 తో లాగిన్ అవ్వండి.`,
+    publicInfo: () =>
+      `దయచేసి ముందుగా లాగిన్ అవ్వండి. లాగిన్ అయిన తర్వాత మాత్రమే మీ ఖాతాలో నిల్వ ఉన్న ఆరోగ్య డేటా నుండి సమాచారం ఇవ్వబడుతుంది.`,
     doctorInfo: (doc, q) =>
       `${doc.fullName} (${doc.hospitalName}) గా లాగిన్ అయ్యారు. "${q}" కోసం రోగి హెల్త్ ID మరియు 30-నిమిషాల టోకెన్‌తో రికార్డ్ తెరవండి.`,
     noMeds: (name) => `${name}, ప్రస్తుతం యాక్టివ్ మందులు ఏవీ లేవు.`,
@@ -182,6 +182,25 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     },
   ]);
 
+  // Automatically clear chat history, stop voice, and exit (close) on logout or user switch
+  useEffect(() => {
+    recognitionRef.current?.stop?.();
+    window.speechSynthesis?.cancel?.();
+    setListening(false);
+    setInput('');
+    setVoiceStatus('');
+    setLoading(false);
+    setMessages([
+      {
+        sender: 'ai',
+        text: LOCALIZED_REPLIES[lang]?.greeting || LOCALIZED_REPLIES.en.greeting,
+      },
+    ]);
+    if (!currentUser) {
+      setOpen(false);
+    }
+  }, [currentUser?.id, userRole]);
+
   useEffect(() => {
     return () => {
       recognitionRef.current?.stop?.();
@@ -213,6 +232,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     const L = LOCALIZED_REPLIES[targetLang] || LOCALIZED_REPLIES.en;
     const q = query.trim().toLowerCase();
 
+    if (!currentUser) {
+      return L.publicInfo(query);
+    }
+
     if (
       q.includes('about') || q.includes('explain') || q.includes('web') || q.includes('wed') ||
       q.includes('site') || q.includes('team') || q.includes('hackkshetra') || q.includes('orbit') ||
@@ -220,10 +243,6 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
       q.includes('பற்றி') || q.includes('గురించి')
     ) {
       return L.about();
-    }
-
-    if (!currentUser) {
-      return L.publicInfo(query);
     }
 
     if (userRole === 'doctor') {
@@ -307,6 +326,9 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   };
 
   const callGeminiOrFallback = async (userText, targetLang) => {
+    if (!currentUser) {
+      return (LOCALIZED_REPLIES[targetLang] || LOCALIZED_REPLIES.en).publicInfo(userText);
+    }
     const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
     if (!apiKey) {
       return buildLocalDynamicReply(userText, targetLang);
