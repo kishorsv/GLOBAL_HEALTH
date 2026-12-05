@@ -243,10 +243,6 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     const q = query.trim().toLowerCase();
     const tokens = q.split(/\s+/).filter((w) => w.length >= 3);
 
-    if (!currentUser) {
-      return L.publicInfo(query);
-    }
-
     if (
       q.includes('about') || q.includes('explain') || q.includes('web') || q.includes('wed') ||
       q.includes('site') || q.includes('team') || q.includes('hackkshetra') || q.includes('orbit') ||
@@ -254,6 +250,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
       q.includes('பற்றி') || q.includes('గురించి')
     ) {
       return L.about();
+    }
+
+    if (!currentUser) {
+      return L.publicInfo(query);
     }
 
     if (userRole === 'doctor') {
@@ -408,9 +408,6 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   };
 
   const callGeminiOrFallback = async (userText, targetLang, history = []) => {
-    if (!currentUser) {
-      return (LOCALIZED_REPLIES[targetLang] || LOCALIZED_REPLIES.en).publicInfo(userText);
-    }
     const apiKey = activeGeminiKey;
     if (!apiKey) {
       return buildLocalDynamicReply(userText, targetLang);
@@ -418,29 +415,31 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
     try {
-      const contextPayload = JSON.stringify({
-        role: userRole,
-        profile: {
-          id: currentUser.id,
-          fullName: currentUser.fullName,
-          dob: currentUser.dob,
-          gender: currentUser.gender,
-          bloodGroup: currentUser.bloodGroup,
-          phone: currentUser.phone,
-          email: currentUser.email,
-          address: currentUser.address,
-          emergencyContact: currentUser.emergencyContact,
-          abhaId: currentUser.abhaId,
-          consentToken: currentUser.consentToken,
-          records: currentUser.records,
-          medicines: currentUser.medicines,
-          careLoops: currentUser.careLoops,
-          children: currentUser.gender === 'Female' ? currentUser.children : undefined,
-          insuranceProvider: currentUser.insuranceProvider,
-          policyNumber: currentUser.policyNumber,
-          auditLog: currentUser.auditLog,
-        },
-      });
+      const contextPayload = currentUser
+        ? JSON.stringify({
+            role: userRole,
+            profile: {
+              id: currentUser.id,
+              fullName: currentUser.fullName,
+              dob: currentUser.dob,
+              gender: currentUser.gender,
+              bloodGroup: currentUser.bloodGroup,
+              phone: currentUser.phone,
+              email: currentUser.email,
+              address: currentUser.address,
+              emergencyContact: currentUser.emergencyContact,
+              abhaId: currentUser.abhaId,
+              consentToken: currentUser.consentToken,
+              records: currentUser.records,
+              medicines: currentUser.medicines,
+              careLoops: currentUser.careLoops,
+              children: currentUser.gender === 'Female' ? currentUser.children : undefined,
+              insuranceProvider: currentUser.insuranceProvider,
+              policyNumber: currentUser.policyNumber,
+              auditLog: currentUser.auditLog,
+            },
+          })
+        : 'User is NOT logged in (public landing page). Do NOT expose any private patient records; answer general or GLOBAL HEALTH website questions only.';
 
       const targetLanguage = LANG_NAME[targetLang] || 'English';
       const recentTurns = history
@@ -460,7 +459,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
             systemInstruction: {
               parts: [
                 {
-                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant powered by Gemini. Respond STRICTLY and ONLY in ${targetLanguage} (do not mix languages). Solve and answer the user's exact question directly, clearly, and concisely using ONLY the logged-in user's stored account data below. If a detail is not in their stored data, say so clearly. Never provide a medical diagnosis or prescribe new drugs.\n\nUSER STORED DATA:\n${contextPayload}`,
+                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 CareLoop Assistant powered by Gemini. GLOBAL HEALTH was built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya from Mysuru Royal Institute of Technology). Respond STRICTLY and ONLY in ${targetLanguage}. Understand and answer ANY question the user asks—whether about the GLOBAL HEALTH website, general health concepts, or their personal stored records. When answering about personal records, use ONLY the USER STORED DATA below and never invent personal facts. Never provide a medical diagnosis or prescribe drugs.\n\nUSER STORED DATA:\n${contextPayload}`,
                 },
               ],
             },
