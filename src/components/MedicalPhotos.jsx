@@ -8,7 +8,7 @@ const FALLBACK_MEDICAL_SVG =
 
 export const MEDICAL_PHOTOS = {
   heroConsultation:
-    'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=960&q=80',
+    'https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?auto=format&fit=crop&w=960&q=80',
   clinicalCare:
     'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=900&q=80',
   motherChild:
