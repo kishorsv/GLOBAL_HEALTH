@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { MessageCircle, X, Send, Sparkles } from 'lucide-react';
+import { X, Send } from 'lucide-react';
+import { BrandIcon } from './BrandLogo';
 import { t } from '../data/translations';
 import { calculateAge, calculateChildAgeText, DRUG_INTERACTIONS } from '../data/demoData';
 
@@ -216,8 +217,8 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
               alignItems: 'center',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles size={17} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <BrandIcon size={30} />
               <div>
                 <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{t(lang, 'chatTitle')}</div>
                 <div style={{ fontSize: '0.7rem', opacity: 0.88 }}>
@@ -328,14 +329,14 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
         aria-label="Open MediSense AI Assistant"
         className="btn-primary"
         style={{
-          width: 58,
-          height: 58,
+          width: 60,
+          height: 60,
           padding: 0,
           borderRadius: '50%',
           boxShadow: '0 14px 32px rgba(43, 130, 156, 0.42)',
         }}
       >
-        {open ? <X size={24} /> : <MessageCircle size={24} />}
+        {open ? <X size={24} /> : <BrandIcon size={36} />}
       </button>
     </div>
   );
