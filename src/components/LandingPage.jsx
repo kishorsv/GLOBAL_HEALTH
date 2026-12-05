@@ -13,7 +13,6 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import PrototypeBanner from './PrototypeBanner';
 import { MedicalPhotoFrame, MEDICAL_PHOTOS } from './MedicalPhotos';
 import { LANGUAGES, t } from '../data/translations';
 
@@ -54,7 +53,6 @@ export default function LandingPage({
 
   return (
     <div style={{ paddingBottom: 90 }}>
-      <PrototypeBanner lang={lang} />
       {/* Floating Liquid-Glass Top Bar */}
       <header style={{ position: 'sticky', top: 14, zIndex: 40, padding: '0 14px', marginTop: 14 }}>
         <div

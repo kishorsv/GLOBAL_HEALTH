@@ -18,7 +18,6 @@ import {
   Ban,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import PrototypeBanner from './PrototypeBanner';
 import ProfileModal from './ProfileModal';
 import { MEDICAL_PHOTOS } from './MedicalPhotos';
 import MedicalRecordTab from './MedicalRecordTab';
@@ -101,7 +100,6 @@ export default function PatientDashboard({
 
   return (
     <div style={{ paddingBottom: 90 }}>
-      <PrototypeBanner lang={lang} />
       {/* Top Navigation Bar */}
       <header style={{ position: 'sticky', top: 16, zIndex: 40, padding: '0 22px', marginTop: 16 }}>
         <div

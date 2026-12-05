@@ -14,7 +14,6 @@ import {
   Baby,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import PrototypeBanner from './PrototypeBanner';
 import { calculateAge, calculateChildAgeText } from '../data/demoData';
 import { LANGUAGES, t } from '../data/translations';
 
@@ -195,7 +194,6 @@ export default function DoctorPortal({
 
   return (
     <div style={{ paddingBottom: 90 }}>
-      <PrototypeBanner lang={lang} />
       {/* Top Clinical Header */}
       <header style={{ position: 'sticky', top: 14, zIndex: 40, padding: '0 14px', marginTop: 14 }}>
         <div
