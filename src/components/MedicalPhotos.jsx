@@ -7,18 +7,12 @@ const FALLBACK_MEDICAL_SVG =
   );
 
 export const MEDICAL_PHOTOS = {
-  heroConsultation:
-    'https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?auto=format&fit=crop&w=960&q=80',
-  clinicalCare:
-    'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=900&q=80',
-  motherChild:
-    'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=800&q=80',
-  malePatientAvatar:
-    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
-  femalePatientAvatar:
-    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
-  doctorAvatar:
-    'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=300&q=80',
+  heroConsultation: '/images/hero-indian-doctor.jpg',
+  clinicalCare: '/images/indian-doctor-avatar.jpg',
+  motherChild: '/images/hero-indian-doctor.jpg',
+  malePatientAvatar: '',
+  femalePatientAvatar: '',
+  doctorAvatar: '/images/indian-doctor-avatar.jpg',
 };
 
 export function MedicalPhotoFrame({ src, alt, height = 280, badge }) {

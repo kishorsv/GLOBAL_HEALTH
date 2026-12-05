@@ -12,7 +12,7 @@ export const INITIAL_PATIENTS = [
     abhaId: '91-6620-3318-1001',
     address: '18 Koramangala 4th Block, Bengaluru',
     emergencyContact: 'Vikram Nair (+91 99001 55400)',
-    photoUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
+    photoUrl: '',
     consentToken: 'TOK-8492',
     tokenExpiresAt: Date.now() + 30 * 60 * 1000,
     consents: {
@@ -142,7 +142,7 @@ export const INITIAL_PATIENTS = [
     abhaId: '91-4821-7734-1002',
     address: '42 Indiranagar 100ft Rd, Bengaluru',
     emergencyContact: 'Priya Sharma (+91 98450 99881)',
-    photoUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=300&q=80',
+    photoUrl: '',
     consentToken: 'TOK-5120',
     tokenExpiresAt: Date.now() + 30 * 60 * 1000,
     consents: {
@@ -277,7 +277,7 @@ export const INITIAL_DOCTORS = [
     registrationId: 'KMC-44210-IND',
     email: 'kavya.rao@astermetro.demo',
     password: 'password123',
-    photoUrl: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=300&q=80',
+    photoUrl: '/images/indian-doctor-avatar.jpg',
   },
 ];
 
