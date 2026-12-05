@@ -1,0 +1,218 @@
+import React, { useState } from 'react';
+import { Pill, AlertTriangle, CheckCircle2, Plus, ShieldAlert } from 'lucide-react';
+import { DRUG_INTERACTIONS } from '../data/demoData';
+import { t } from '../data/translations';
+
+export default function MedicineRecordTab({ lang = 'en', patient, onAddMedicine, onToggleMedicineStatus, onVerifyMedicine }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [dosage, setDosage] = useState('');
+  const [schedule, setSchedule] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [checkDrug, setCheckDrug] = useState('');
+
+  const activeMeds = (patient.medicines || []).filter((m) => m.status === 'active');
+  const pastMeds = (patient.medicines || []).filter((m) => m.status !== 'active');
+
+  // Check interactions among active meds + optional test drug
+  const activeNames = [
+    ...activeMeds.map((m) => m.name.toLowerCase()),
+    ...(checkDrug.trim() ? [checkDrug.trim().toLowerCase()] : []),
+  ];
+
+  const detectedInteractions = DRUG_INTERACTIONS.filter((rule) =>
+    rule.pair.every((keyword) =>
+      activeNames.some((n) => n.includes(keyword.toLowerCase()))
+    )
+  );
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!name.trim() || !dosage.trim()) return;
+    onAddMedicine({
+      id: `MED-${Math.floor(100 + Math.random() * 899)}`,
+      name: name.trim(),
+      dosage: dosage.trim(),
+      schedule: schedule.trim() || 'Once daily',
+      prescribedBy: 'Self / Verified Rx',
+      startDate: new Date().toISOString().slice(0, 10),
+      status: 'active',
+      purpose: purpose.trim() || 'Ongoing therapy',
+    });
+    setName('');
+    setDosage('');
+    setSchedule('');
+    setPurpose('');
+    setShowAdd(false);
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Header */}
+      <div className="glass-card" style={{ padding: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+        <div>
+          <h2 style={{ fontSize: '1.3rem', fontWeight: 800 }}>{t(lang, 'medTitle')}</h2>
+          <p style={{ fontSize: '0.86rem', color: '#64748B', marginTop: 2 }}>
+            {t(lang, 'medSub')}
+          </p>
+        </div>
+        <button type="button" className="btn-primary" onClick={() => setShowAdd(!showAdd)}>
+          <Plus size={16} /> {t(lang, 'addMedication')}
+        </button>
+      </div>
+
+      {/* Add Medication Inline Form */}
+      {showAdd && (
+        <form onSubmit={handleAdd} className="glass-card" style={{ padding: 20 }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 12 }}>Add New Active Medication</h3>
+          <div className="grid-4" style={{ gap: 10 }}>
+            <input className="glass-input" placeholder="Drug Name (e.g. Ibuprofen)" value={name} onChange={(e) => setName(e.target.value)} required />
+            <input className="glass-input" placeholder="Exact Dosage (e.g. 400 mg)" value={dosage} onChange={(e) => setDosage(e.target.value)} required />
+            <input className="glass-input" placeholder="Schedule (e.g. Twice daily)" value={schedule} onChange={(e) => setSchedule(e.target.value)} />
+            <input className="glass-input" placeholder="Purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+            <button type="submit" className="btn-primary" style={{ padding: '8px 18px' }}>Save Medication</button>
+            <button type="button" className="btn-glass" style={{ padding: '8px 16px' }} onClick={() => setShowAdd(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+
+      {/* Drug Interaction Checker */}
+      <div className="glass-card" style={{ padding: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <ShieldAlert size={20} color="#3898B3" />
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'drugCheckerTitle')}</h3>
+          </div>
+          <div style={{ minWidth: 260 }}>
+            <input
+              className="glass-input"
+              placeholder={t(lang, 'testDrugPlaceholder')}
+              value={checkDrug}
+              onChange={(e) => setCheckDrug(e.target.value)}
+              style={{ paddingTop: 8, paddingBottom: 8 }}
+            />
+          </div>
+        </div>
+
+        {detectedInteractions.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {detectedInteractions.map((d, i) => (
+              <div
+                key={i}
+                style={{
+                  padding: '12px 16px',
+                  borderRadius: 16,
+                  background: d.severity === 'High' ? 'rgba(244, 63, 94, 0.1)' : 'rgba(245, 158, 11, 0.12)',
+                  border: `1px solid ${d.severity === 'High' ? 'rgba(244, 63, 94, 0.28)' : 'rgba(245, 158, 11, 0.3)'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <AlertTriangle size={18} color={d.severity === 'High' ? '#BE123C' : '#B45309'} />
+                <div style={{ fontSize: '0.86rem' }}>
+                  <strong>{d.severity} Interaction ({d.pair.join(' + ')}):</strong> {d.message}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            style={{
+              padding: '11px 15px',
+              borderRadius: 14,
+              background: 'rgba(16, 185, 129, 0.1)',
+              border: '1px solid rgba(16, 185, 129, 0.25)',
+              color: '#047857',
+              fontSize: '0.86rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <CheckCircle2 size={16} /> No drug conflicts detected across {activeMeds.length} active medication(s){checkDrug ? ` + "${checkDrug}"` : ''}.
+          </div>
+        )}
+      </div>
+
+      {/* Active vs Past Medications */}
+      <div className="grid-2">
+        <div className="glass-card" style={{ padding: 22 }}>
+          <h3 style={{ fontSize: '1.08rem', fontWeight: 700, marginBottom: 14 }}>
+            {t(lang, 'activeMedsHeading')} ({activeMeds.length})
+          </h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {activeMeds.map((m) => (
+              <div key={m.id} className="glass-subcard" style={{ padding: 15 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Pill size={17} color="#3898B3" />
+                    <span style={{ fontWeight: 700, fontSize: '0.96rem' }}>{m.name}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="badge badge-aqua">{m.dosage}</span>
+                    <span className={`badge ${m.verificationStatus === 'pending' ? 'badge-amber' : 'badge-emerald'}`}>
+                      {m.verificationStatus === 'pending' ? t(lang, 'pendingStaffVerification') : t(lang, 'staffVerified')}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ fontSize: '0.84rem', color: '#334155', marginTop: 6 }}>{m.schedule}</div>
+                <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: 4 }}>
+                  {m.purpose} • By {m.prescribedBy}
+                </div>
+                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  {m.verificationStatus === 'pending' && onVerifyMedicine && (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ padding: '5px 11px', fontSize: '0.76rem' }}
+                      onClick={() => onVerifyMedicine(m.id)}
+                    >
+                      <CheckCircle2 size={13} /> {t(lang, 'verifyAndApprove')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-glass"
+                    style={{ padding: '5px 11px', fontSize: '0.76rem' }}
+                    onClick={() => onToggleMedicineStatus(m.id)}
+                  >
+                    {t(lang, 'markCompleted')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="glass-card" style={{ padding: 22 }}>
+          <h3 style={{ fontSize: '1.08rem', fontWeight: 700, marginBottom: 14 }}>
+            {t(lang, 'pastMedsHeading')} ({pastMeds.length})
+          </h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {pastMeds.length === 0 ? (
+              <div style={{ fontSize: '0.86rem', color: '#64748B' }}>No past medications recorded.</div>
+            ) : (
+              pastMeds.map((m) => (
+                <div key={m.id} className="glass-subcard" style={{ padding: 15, opacity: 0.85 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>{m.name}</span>
+                    <span className="badge badge-emerald">Completed</span>
+                  </div>
+                  <div style={{ fontSize: '0.83rem', color: '#64748B', marginTop: 4 }}>
+                    {m.dosage} • {m.schedule}
+                  </div>
+                  <div style={{ fontSize: '0.77rem', color: '#64748B', marginTop: 4 }}>
+                    {m.purpose} • Started {m.startDate}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

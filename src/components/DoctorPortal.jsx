@@ -1,0 +1,527 @@
+import React, { useState } from 'react';
+import {
+  Search,
+  ShieldCheck,
+  LogOut,
+  Pill,
+  FileText,
+  AlertTriangle,
+  CheckCircle2,
+  Plus,
+  Radio,
+  Server,
+  Siren,
+  Baby,
+} from 'lucide-react';
+import BrandLogo from './BrandLogo';
+import PrototypeBanner from './PrototypeBanner';
+import { calculateAge, calculateChildAgeText } from '../data/demoData';
+import { LANGUAGES, t } from '../data/translations';
+
+export default function DoctorPortal({
+  lang = 'en',
+  setLang,
+  doctor,
+  patients,
+  onLogout,
+  onAddCareLoopToPatient,
+  onResolveCareGap,
+  onLogAuditAccess,
+  onVerifyRecordForPatient,
+  onAddClinicalNote,
+  onPrescribeMedicine,
+}) {
+  const [lookupId, setLookupId] = useState('GH-PAT-1001');
+  const [consentToken, setConsentToken] = useState('');
+  const [activePatientId, setActivePatientId] = useState(null);
+  const [accessMode, setAccessMode] = useState('token'); // 'token' | 'break-glass'
+  const [lookupError, setLookupError] = useState('');
+  const [breakGlassReason, setBreakGlassReason] = useState('');
+
+  // Doctor 2-way action forms
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteSummary, setNoteSummary] = useState('');
+  const [rxName, setRxName] = useState('');
+  const [rxDosage, setRxDosage] = useState('');
+  const [rxSchedule, setRxSchedule] = useState('');
+  const [rxPurpose, setRxPurpose] = useState('');
+
+  // New Referral / CareLoop form
+  const [loopTitle, setLoopTitle] = useState('');
+  const [loopDue, setLoopDue] = useState('');
+  const [loopNotes, setLoopNotes] = useState('');
+
+  const activePatient = patients.find((p) => p.id === activePatientId) || null;
+
+  const findPatientByIdOrAbha = (query) => {
+    const q = query.trim().toLowerCase();
+    return patients.find(
+      (p) =>
+        p.id.toLowerCase() === q ||
+        (p.abhaId && p.abhaId.toLowerCase() === q)
+    );
+  };
+
+  const handleLoadActiveDemo = () => {
+    const demo =
+      patients.find((p) => p.consentToken && (!p.tokenExpiresAt || p.tokenExpiresAt > Date.now())) ||
+      patients[0];
+    if (!demo) return;
+    setLookupId(demo.id);
+    setConsentToken(demo.consentToken || '');
+    setLookupError('');
+  };
+
+  const handleLookup = (e) => {
+    e.preventDefault();
+    setLookupError('');
+    const found = findPatientByIdOrAbha(lookupId);
+    if (!found) {
+      setLookupError('Patient Health ID or 14-Digit ABHA ID not found.');
+      return;
+    }
+    if (found.consents && found.consents.doctorTokenSharing === false) {
+      setLookupError('Patient has withdrawn Doctor Token Sharing consent in DPDP Privacy Center. Use Emergency Break-Glass only if medically required.');
+      return;
+    }
+    if (!found.consentToken) {
+      setLookupError('Patient has revoked their active Consent Access Token. Ask the patient to generate a new 30-Min Access Token.');
+      return;
+    }
+    if (found.tokenExpiresAt && found.tokenExpiresAt < Date.now()) {
+      setLookupError('Consent Access Token has expired. Ask the patient to generate a new 30-Min Access Token.');
+      return;
+    }
+    if (found.consentToken.toUpperCase() !== consentToken.trim().toUpperCase()) {
+      setLookupError('Invalid Consent Access Token for this Patient Health ID.');
+      return;
+    }
+    setActivePatientId(found.id);
+    setAccessMode('token');
+    onLogAuditAccess(found.id, {
+      actor: `${doctor.id} (${doctor.hospitalName})`,
+      scope: 'Read & Update: Full Timeline, Dosages & CareLoops',
+      method: '30-Min Consent Token',
+    });
+  };
+
+  const handleBreakGlass = (e) => {
+    e.preventDefault();
+    setLookupError('');
+    const found = findPatientByIdOrAbha(lookupId);
+    if (!found) {
+      setLookupError('Enter a valid Patient Health ID or ABHA ID for Emergency Break-Glass.');
+      return;
+    }
+    if (!breakGlassReason.trim()) {
+      setLookupError('DPDP Sec. 7 requires documenting the medical emergency justification.');
+      return;
+    }
+    setActivePatientId(found.id);
+    setAccessMode('break-glass');
+    onLogAuditAccess(found.id, {
+      actor: `${doctor.id} (${doctor.hospitalName})`,
+      scope: `EMERGENCY BREAK-GLASS (DPDP Sec. 7): ${breakGlassReason.trim()}`,
+      method: 'Emergency Break-Glass',
+    });
+    setBreakGlassReason('');
+  };
+
+  const handleAddNote = (e) => {
+    e.preventDefault();
+    if (!activePatient || !noteTitle.trim() || !noteSummary.trim()) return;
+    onAddClinicalNote(
+      activePatient.id,
+      {
+        id: `REC-${Math.floor(100 + Math.random() * 899)}`,
+        date: new Date().toISOString().slice(0, 10),
+        title: noteTitle.trim(),
+        facility: doctor.hospitalName,
+        doctor: doctor.fullName,
+        category: 'Prescription',
+        status: 'verified',
+        summary: noteSummary.trim(),
+        findings: ['Entered directly by attending clinician'],
+        followUpDate: '',
+        attachedFile: 'clinical_note_synced.pdf',
+      },
+      doctor.id
+    );
+    setNoteTitle('');
+    setNoteSummary('');
+  };
+
+  const handlePrescribe = (e) => {
+    e.preventDefault();
+    if (!activePatient || !rxName.trim() || !rxDosage.trim()) return;
+    onPrescribeMedicine(
+      activePatient.id,
+      {
+        id: `MED-${Math.floor(100 + Math.random() * 899)}`,
+        name: rxName.trim(),
+        dosage: rxDosage.trim(),
+        schedule: rxSchedule.trim() || 'Once daily',
+        prescribedBy: doctor.fullName,
+        startDate: new Date().toISOString().slice(0, 10),
+        status: 'active',
+        verificationStatus: 'verified',
+        purpose: rxPurpose.trim() || 'Clinical prescription',
+      },
+      doctor.id
+    );
+    setRxName('');
+    setRxDosage('');
+    setRxSchedule('');
+    setRxPurpose('');
+  };
+
+  const handleCreateCareLoop = (e) => {
+    e.preventDefault();
+    if (!activePatient || !loopTitle.trim() || !loopDue) return;
+    onAddCareLoopToPatient(activePatient.id, {
+      id: `CL-${Math.floor(100 + Math.random() * 899)}`,
+      title: loopTitle.trim(),
+      orderedBy: doctor.fullName,
+      facility: doctor.hospitalName,
+      dueDate: loopDue,
+      status: 'pending',
+      qrToken: `QR-GH-${Math.floor(1000 + Math.random() * 8999)}`,
+      notes: loopNotes.trim() || 'Ordered via Clinical CareLoop Portal.',
+    });
+    setLoopTitle('');
+    setLoopDue('');
+    setLoopNotes('');
+  };
+
+  return (
+    <div style={{ paddingBottom: 90 }}>
+      <PrototypeBanner lang={lang} />
+      {/* Top Clinical Header */}
+      <header style={{ position: 'sticky', top: 14, zIndex: 40, padding: '0 14px', marginTop: 14 }}>
+        <div
+          className="glass-nav container"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 20px',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <BrandLogo />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ textAlign: 'right' }} className="hide-mobile">
+              <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{doctor.fullName}</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                {doctor.staffRole} • {doctor.hospitalName} ({doctor.registrationId})
+              </div>
+            </div>
+            {setLang && (
+              <select
+                aria-label="Language Switcher"
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+                className="glass-select"
+                style={{ padding: '6px 12px', borderRadius: 9999, fontSize: '0.8rem', fontWeight: 600, width: 'auto', cursor: 'pointer' }}
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>{l.native}</option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="btn-danger-glass" onClick={onLogout}>
+              <LogOut size={15} /> {t(lang, 'logout')}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="container" style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {/* Patient Record Lookup Panel */}
+        <div className="glass-card" style={{ padding: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+            <div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                <span className="badge badge-aqua">
+                  <ShieldCheck size={13} /> {t(lang, 'feat2Title')}
+                </span>
+                <span className="badge badge-emerald">
+                  <Server size={12} /> {t(lang, 'dataLocalized')}
+                </span>
+              </div>
+              <h1 style={{ fontSize: '1.35rem', fontWeight: 800 }}>{t(lang, 'doctorPortalTitle')}</h1>
+            </div>
+            <button
+              type="button"
+              className="btn-glass"
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={handleLoadActiveDemo}
+            >
+              Load Active Demo Patient &amp; Token
+            </button>
+          </div>
+
+          <form onSubmit={handleLookup} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, alignItems: 'end' }}>
+            <div>
+              <label className="field-label">{t(lang, 'patientHealthIdLabel')}</label>
+              <input
+                className="glass-input"
+                value={lookupId}
+                onChange={(e) => setLookupId(e.target.value)}
+                placeholder="GH-PAT-1001 or 14-Digit ABHA ID"
+                required
+              />
+            </div>
+            <div>
+              <label className="field-label">{t(lang, 'consentAccessTokenLabel')}</label>
+              <input
+                className="glass-input"
+                value={consentToken}
+                onChange={(e) => setConsentToken(e.target.value)}
+                placeholder="e.g. TOK-8492"
+                required
+              />
+            </div>
+            <button type="submit" className="btn-primary">
+              <Search size={16} /> {t(lang, 'unlockRecord')}
+            </button>
+          </form>
+
+          {/* Logged Emergency Break-Glass (DPDP Sec. 7) */}
+          <form
+            onSubmit={handleBreakGlass}
+            className="glass-subcard"
+            style={{
+              marginTop: 14,
+              padding: 12,
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+              borderColor: 'rgba(244, 63, 94, 0.3)',
+            }}
+          >
+            <span className="badge badge-coral">
+              <Siren size={13} /> {t(lang, 'breakGlassTitle')}
+            </span>
+            <input
+              className="glass-input"
+              style={{ flex: 1, minWidth: 220, padding: '8px 12px', fontSize: '0.82rem' }}
+              value={breakGlassReason}
+              onChange={(e) => setBreakGlassReason(e.target.value)}
+              placeholder="Document medical emergency reason (logged to Audit Log)..."
+            />
+            <button type="submit" className="btn-danger-glass">
+              {t(lang, 'breakGlassBtn')}
+            </button>
+          </form>
+
+          {lookupError && (
+            <div style={{ color: '#BE123C', fontSize: '0.84rem', marginTop: 10, fontWeight: 600 }}>{lookupError}</div>
+          )}
+        </div>
+
+        {activePatient && (
+          <>
+            {/* Patient Banner */}
+            <div className="glass-card" style={{ padding: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  <span className={`badge ${accessMode === 'break-glass' ? 'badge-coral' : 'badge-emerald'}`}>
+                    {accessMode === 'break-glass' ? 'Emergency Break-Glass Active (Logged)' : `Token Verified • ${activePatient.id}`}
+                  </span>
+                  <span className="badge badge-aqua">
+                    ABHA: {activePatient.abhaId || 'Not linked'}
+                  </span>
+                </div>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{activePatient.fullName}</h2>
+                <div style={{ fontSize: '0.85rem', color: '#64748B' }}>
+                  {activePatient.gender} • {calculateAge(activePatient.dob)} yrs • Blood Group {activePatient.bloodGroup} • Emergency: {activePatient.emergencyContact}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <span className="badge badge-aqua">{activePatient.records.length} Reports</span>
+                <span className="badge badge-aqua">{activePatient.medicines.filter((m) => m.status === 'active').length} Active Meds</span>
+              </div>
+            </div>
+
+            <div className="grid-2">
+              {/* Active Medications & Prescribe New */}
+              <div className="glass-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Pill size={18} color="#3898B3" />
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'activeMedsHeading')}</h3>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {activePatient.medicines
+                    .filter((m) => m.status === 'active')
+                    .map((m) => (
+                      <div key={m.id} className="glass-subcard" style={{ padding: 13 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                          <strong>{m.name}</strong>
+                          <span className="badge badge-aqua">{m.dosage}</span>
+                        </div>
+                        <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: 4 }}>
+                          {m.schedule} • {m.purpose}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+
+                {/* Doctor Prescribe Medication Form (Syncs Live to Patient) */}
+                <form onSubmit={handlePrescribe} className="glass-subcard" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#2B829C' }}>Prescribe / Update Dosage (Syncs to Patient)</div>
+                  <div className="grid-2" style={{ gap: 8 }}>
+                    <input className="glass-input" placeholder="Drug Name" value={rxName} onChange={(e) => setRxName(e.target.value)} required style={{ padding: '8px 10px', fontSize: '0.82rem' }} />
+                    <input className="glass-input" placeholder="Dosage (e.g. 500 mg)" value={rxDosage} onChange={(e) => setRxDosage(e.target.value)} required style={{ padding: '8px 10px', fontSize: '0.82rem' }} />
+                  </div>
+                  <div className="grid-2" style={{ gap: 8 }}>
+                    <input className="glass-input" placeholder="Schedule" value={rxSchedule} onChange={(e) => setRxSchedule(e.target.value)} style={{ padding: '8px 10px', fontSize: '0.82rem' }} />
+                    <input className="glass-input" placeholder="Purpose" value={rxPurpose} onChange={(e) => setRxPurpose(e.target.value)} style={{ padding: '8px 10px', fontSize: '0.82rem' }} />
+                  </div>
+                  <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: '0.82rem' }}>
+                    <Plus size={14} /> Prescribe &amp; Sync
+                  </button>
+                </form>
+              </div>
+
+              {/* Verified History + Add Clinical Note */}
+              <div className="glass-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <FileText size={18} color="#3898B3" />
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'timelineTitle')}</h3>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {activePatient.records.map((r) => (
+                    <div key={r.id} className="glass-subcard" style={{ padding: 13 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: '0.78rem', color: '#64748B' }}>
+                        <span>{r.date} • {r.category}</span>
+                        <span className={`badge ${r.status === 'verified' ? 'badge-emerald' : 'badge-amber'}`}>
+                          {r.status === 'verified' ? t(lang, 'staffVerified') : t(lang, 'pendingStaffVerification')}
+                        </span>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', marginTop: 4 }}>{r.title}</div>
+                      <div style={{ fontSize: '0.82rem', color: '#334155', marginTop: 4 }}>{r.summary}</div>
+                      {r.status !== 'verified' && onVerifyRecordForPatient && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          style={{ marginTop: 8, padding: '6px 12px', fontSize: '0.76rem' }}
+                          onClick={() => onVerifyRecordForPatient(activePatient.id, r.id, doctor.id)}
+                        >
+                          <CheckCircle2 size={13} /> {t(lang, 'verifyAndApprove')}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add Clinical Note Form (Syncs Live to Patient) */}
+                <form onSubmit={handleAddNote} className="glass-subcard" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#2B829C' }}>Add Clinical Note (Syncs to Patient)</div>
+                  <input className="glass-input" placeholder="Consultation / Note Title" value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} required style={{ padding: '8px 10px', fontSize: '0.82rem' }} />
+                  <textarea rows={2} className="glass-textarea" placeholder="Clinical assessment & instructions..." value={noteSummary} onChange={(e) => setNoteSummary(e.target.value)} required style={{ padding: '8px 10px', fontSize: '0.82rem' }} />
+                  <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: '0.82rem' }}>
+                    <Plus size={14} /> Save Clinical Note
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* Conditional Child Health (0–5 Yrs) Readout for Female Patients */}
+            {activePatient.gender === 'Female' && (
+              <div className="glass-card" style={{ padding: 22 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                  <Baby size={18} color="#3898B3" />
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'childTabTitle')}</h3>
+                </div>
+                {(activePatient.children || []).length === 0 ? (
+                  <div style={{ fontSize: '0.85rem', color: '#64748B' }}>No child records registered under this mother profile.</div>
+                ) : (
+                  <div className="grid-2">
+                    {activePatient.children.map((c) => (
+                      <div key={c.id} className="glass-subcard" style={{ padding: 14 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{c.name} ({calculateChildAgeText(c.dob)} • {c.bloodGroup})</div>
+                        <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: 3 }}>Allergies: {c.allergies} • Birth: {c.birthNotes}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#2B829C', marginTop: 6 }}>
+                          Vaccines: {c.vaccinations.filter((v) => v.status === 'completed').length} completed, {c.vaccinations.filter((v) => v.status === 'due').length} due
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* CareGap Alerts & Create Referral / CareLoop */}
+            <div className="grid-2">
+              <div className="glass-card" style={{ padding: 22 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                  <Radio size={18} color="#3898B3" />
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'careLoopsQR')}</h3>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {activePatient.careLoops.map((c) => (
+                    <div key={c.id} className="glass-subcard" style={{ padding: 13, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{c.title}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748B' }}>Due: {c.dueDate} • {c.qrToken}</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {c.status === 'overdue' && (
+                          <span className="badge badge-coral"><AlertTriangle size={12} /> CareGap</span>
+                        )}
+                        {c.status === 'pending' && <span className="badge badge-amber">Pending</span>}
+                        {c.status === 'completed' && (
+                          <span className="badge badge-emerald"><CheckCircle2 size={12} /> {t(lang, 'closedVerified')}</span>
+                        )}
+                        {c.status !== 'completed' && (
+                          <button
+                            type="button"
+                            className="btn-glass"
+                            style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                            onClick={() => onResolveCareGap(activePatient.id, c.id)}
+                          >
+                            Close
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <form onSubmit={handleCreateCareLoop} className="glass-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'createCareLoopTitle')}</h3>
+                <input
+                  className="glass-input"
+                  placeholder="Follow-up or Lab Order Title (e.g. Lipid Panel)"
+                  value={loopTitle}
+                  onChange={(e) => setLoopTitle(e.target.value)}
+                  required
+                />
+                <input
+                  type="date"
+                  className="glass-input"
+                  value={loopDue}
+                  onChange={(e) => setLoopDue(e.target.value)}
+                  required
+                />
+                <input
+                  className="glass-input"
+                  placeholder="Clinical instructions"
+                  value={loopNotes}
+                  onChange={(e) => setLoopNotes(e.target.value)}
+                />
+                <button type="submit" className="btn-primary" style={{ marginTop: 4 }}>
+                  <Plus size={16} /> {t(lang, 'orderCareLoopBtn')}
+                </button>
+              </form>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
