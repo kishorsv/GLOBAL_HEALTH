@@ -327,16 +327,18 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
         type="button"
         onClick={() => setOpen(!open)}
         aria-label="Open MediSense AI Assistant"
-        className="btn-primary"
+        className="btn-glass"
         style={{
           width: 60,
           height: 60,
           padding: 0,
           borderRadius: '50%',
-          boxShadow: '0 14px 32px rgba(43, 130, 156, 0.42)',
+          background: open ? 'linear-gradient(135deg, #3898B3 0%, #2B829C 100%)' : 'rgba(255, 255, 255, 0.92)',
+          color: open ? '#FFFFFF' : '#1E293B',
+          boxShadow: '0 14px 32px rgba(43, 130, 156, 0.34)',
         }}
       >
-        {open ? <X size={24} /> : <BrandIcon size={44} rounded />}
+        {open ? <X size={24} /> : <BrandIcon size={40} />}
       </button>
     </div>
   );
