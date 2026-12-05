@@ -231,6 +231,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
   const buildLocalDynamicReply = (query, targetLang) => {
     const L = LOCALIZED_REPLIES[targetLang] || LOCALIZED_REPLIES.en;
     const q = query.trim().toLowerCase();
+    const tokens = q.split(/\s+/).filter((w) => w.length >= 3);
 
     if (!currentUser) {
       return L.publicInfo(query);
@@ -252,23 +253,98 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     const p = currentUser;
     const meds = p.medicines || [];
     const activeMeds = meds.filter((m) => m.status === 'active');
+    const pastMeds = meds.filter((m) => m.status !== 'active');
     const records = p.records || [];
     const loops = p.careLoops || [];
     const pendingLoops = loops.filter((c) => c.status !== 'completed');
     const overdueLoops = loops.filter((c) => c.status === 'overdue');
 
-    const matchedMed = meds.find((m) => q.includes(m.name.toLowerCase().split(' ')[0]));
-    if (matchedMed) {
-      return `${matchedMed.name}: ${matchedMed.dosage} — ${matchedMed.schedule} (${matchedMed.purpose})`;
+    // 1. Direct Contact / Emergency / Address / Doctor / Profile field queries
+    if (q.includes('emergency') || q.includes('contact')) {
+      return `Emergency Contact for ${p.fullName}: ${p.emergencyContact} | Phone: ${p.phone}`;
+    }
+    if (q.includes('address') || q.includes('where') || q.includes('city')) {
+      return `Registered Address: ${p.address}`;
+    }
+    if (q.includes('phone') || q.includes('mobile') || q.includes('email')) {
+      return `Phone: ${p.phone} | Email: ${p.email}`;
+    }
+    if (q.includes('blood')) {
+      return `${p.fullName}'s Blood Group is ${p.bloodGroup}.`;
+    }
+    if (q.includes('age') || q.includes('dob') || q.includes('birth')) {
+      return `${p.fullName} — DOB: ${p.dob} (${calculateAge(p.dob)} years old).`;
+    }
+    if (q.includes('abha') || q.includes('token') || q.includes('consent') || q.includes('id')) {
+      return L.identity(p, calculateAge(p.dob));
+    }
+    if (q.includes('audit') || q.includes('security') || q.includes('log') || q.includes('privacy')) {
+      const latestLog = (p.auditLog || [])[0];
+      return `Security Audit Log (${(p.auditLog || []).length} entries, AES-256 / TLS 1.3):\n` +
+        (latestLog ? `Latest: ${latestLog.timestamp} — ${latestLog.actor} (${latestLog.method}): ${latestLog.scope}` : 'No audit events yet.');
     }
 
+    // 2. Specific medication match (by any word in drug name or purpose)
+    const matchedMed = meds.find((m) =>
+      tokens.some((tok) => m.name.toLowerCase().includes(tok) || (m.purpose && m.purpose.toLowerCase().includes(tok)))
+    );
+    if (matchedMed) {
+      return `${matchedMed.name} (${matchedMed.status.toUpperCase()}): Dosage ${matchedMed.dosage}, Schedule: ${matchedMed.schedule}. Purpose: ${matchedMed.purpose}. Prescribed by ${matchedMed.prescribedBy}.`;
+    }
+
+    // 3. Drug interaction query
     const interactionMatch = DRUG_INTERACTIONS.find((rule) =>
       rule.pair.some((kw) => q.includes(kw.toLowerCase()))
     );
-    if (interactionMatch) {
-      return `[${interactionMatch.severity}] ${interactionMatch.pair.join(' + ')}: ${interactionMatch.message}`;
+    if (q.includes('interact') || q.includes('conflict') || interactionMatch) {
+      if (interactionMatch) {
+        return `[${interactionMatch.severity}] ${interactionMatch.pair.join(' + ')}: ${interactionMatch.message}`;
+      }
+      const activeNames = activeMeds.map((m) => m.name.toLowerCase());
+      const hits = DRUG_INTERACTIONS.filter((rule) =>
+        rule.pair.some((kw) => activeNames.some((n) => n.includes(kw.toLowerCase())))
+      );
+      return hits.length > 0
+        ? hits.map((h) => `• [${h.severity}] ${h.pair.join(' + ')}: ${h.message}`).join('\n')
+        : `No drug conflicts detected for your ${activeMeds.length} active medication(s).`;
     }
 
+    // 4. Past medications
+    if (q.includes('past') || q.includes('completed') || q.includes('old med')) {
+      return pastMeds.length > 0
+        ? `Past Medications (${pastMeds.length}):\n` + pastMeds.map((m) => `• ${m.name} (${m.dosage}) — ${m.purpose}`).join('\n')
+        : 'No past medications recorded.';
+    }
+
+    // 5. Specific medical report / lab metric match (e.g., hba1c, tsh, ferritin, hemoglobin, bp, echo, xray)
+    const matchedRec = records.find((r) => {
+      const haystack = `${r.title} ${r.facility} ${r.doctor} ${r.category} ${r.summary} ${(r.findings || []).join(' ')}`.toLowerCase();
+      return tokens.some((tok) => haystack.includes(tok));
+    });
+    if (matchedRec) {
+      return `Report "${matchedRec.title}" (${matchedRec.date} • ${matchedRec.facility}):\n${matchedRec.summary}\nFindings: ${(matchedRec.findings || []).join(' | ')}\nStatus: ${matchedRec.status === 'verified' ? 'Staff Verified' : 'Pending Verification'}`;
+    }
+
+    // 6. Specific CareLoop match
+    const matchedLoop = loops.find((c) => {
+      const haystack = `${c.title} ${c.facility} ${c.orderedBy} ${c.notes} ${c.qrToken}`.toLowerCase();
+      return tokens.some((tok) => haystack.includes(tok));
+    });
+    if (matchedLoop) {
+      return `CareLoop "${matchedLoop.title}": Status ${matchedLoop.status.toUpperCase()}, Due ${matchedLoop.dueDate}, QR Token: ${matchedLoop.qrToken}. ${matchedLoop.notes}`;
+    }
+
+    // 7. Specific Child Health match (by child name, vaccine, allergy, checkup)
+    if (
+      p.gender === 'Female' &&
+      (p.children || []).some((c) => q.includes(c.name.toLowerCase().split(' ')[0]))
+    ) {
+      const c = p.children.find((ch) => q.includes(ch.name.toLowerCase().split(' ')[0]));
+      const due = c.vaccinations.filter((v) => v.status === 'due');
+      return `${c.name} (${calculateChildAgeText(c.dob)}, Blood ${c.bloodGroup}):\n• Allergies: ${c.allergies}\n• Birth: ${c.birthNotes}\n• Due Vaccines: ${due.length > 0 ? due.map((v) => `${v.name} (${v.date})`).join(', ') : 'None'}\n• Latest Checkup: ${c.checkups[0]?.notes || 'N/A'}`;
+    }
+
+    // 8. Broad category intents (multi-language)
     if (
       q.includes('med') || q.includes('drug') || q.includes('dosage') || q.includes('pill') ||
       q.includes('दवा') || q.includes('गोली') || q.includes('ಔಷಧ') || q.includes('ಮಾತ್ರೆ') ||
@@ -289,7 +365,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     }
 
     if (
-      q.includes('child') || q.includes('baby') || q.includes('vaccin') || q.includes('kid') || q.includes('ananya') ||
+      q.includes('child') || q.includes('baby') || q.includes('vaccin') || q.includes('kid') || q.includes('allerg') ||
       q.includes('बच्च') || q.includes('बाल') || q.includes('ಮಗು') || q.includes('ಮಕ್ಕಳ') ||
       q.includes('குழந்தை') || q.includes('శిశు') || q.includes('పిల్ల')
     ) {
@@ -305,18 +381,14 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     }
 
     if (
-      q.includes('insur') || q.includes('claim') || q.includes('packet') || q.includes('fhir') ||
+      q.includes('insur') || q.includes('claim') || q.includes('packet') || q.includes('fhir') || q.includes('policy') ||
       q.includes('बीमा') || q.includes('ವಿಮೆ') || q.includes('காப்பீடு') || q.includes('బీమా')
     ) {
       return L.insurance(p, records.filter((r) => r.status === 'verified').length, activeMeds.length);
     }
 
-    if (q.includes('abha') || q.includes('token') || q.includes('consent') || q.includes('blood') || q.includes('age') || q.includes('id')) {
-      return L.identity(p, calculateAge(p.dob));
-    }
-
     if (
-      q.includes('record') || q.includes('report') || q.includes('lab') || q.includes('history') ||
+      q.includes('record') || q.includes('report') || q.includes('lab') || q.includes('history') || q.includes('doctor') ||
       q.includes('रिपोर्ट') || q.includes('ವರದಿ') || q.includes('அறிக்கை') || q.includes('రిపోర్ట్')
     ) {
       return records[0] ? L.latestReport(records.length, records[0]) : L.noReports;
@@ -333,37 +405,38 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
     if (!apiKey) {
       return buildLocalDynamicReply(userText, targetLang);
     }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
     try {
-      const contextPayload = currentUser
-        ? JSON.stringify({
-            role: userRole,
-            profile: {
-              id: currentUser.id,
-              fullName: currentUser.fullName,
-              gender: currentUser.gender,
-              bloodGroup: currentUser.bloodGroup,
-              abhaId: currentUser.abhaId,
-              records: currentUser.records,
-              medicines: currentUser.medicines,
-              careLoops: currentUser.careLoops,
-              children: currentUser.gender === 'Female' ? currentUser.children : undefined,
-              insuranceProvider: currentUser.insuranceProvider,
-              policyNumber: currentUser.policyNumber,
-            },
-          })
-        : 'Public visitor (not logged in).';
+      const contextPayload = JSON.stringify({
+        role: userRole,
+        profile: {
+          id: currentUser.id,
+          fullName: currentUser.fullName,
+          gender: currentUser.gender,
+          bloodGroup: currentUser.bloodGroup,
+          abhaId: currentUser.abhaId,
+          records: currentUser.records,
+          medicines: currentUser.medicines,
+          careLoops: currentUser.careLoops,
+          children: currentUser.gender === 'Female' ? currentUser.children : undefined,
+          insuranceProvider: currentUser.insuranceProvider,
+          policyNumber: currentUser.policyNumber,
+        },
+      });
 
       const targetLanguage = LANG_NAME[targetLang] || 'English';
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
         {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             systemInstruction: {
               parts: [
                 {
-                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 Voice & Chat Assistant. Respond STRICTLY and ONLY in ${targetLanguage} (do NOT reply in English if ${targetLanguage} is Kannada, Hindi, Tamil, or Telugu). Answer concisely and accurately using ONLY this live user context: ${contextPayload}. Never diagnose or prescribe.`,
+                  text: `You are the GLOBAL HEALTH MediSense AI 2.0 Voice & Chat Assistant. Respond STRICTLY and ONLY in ${targetLanguage}. Answer concisely and accurately using ONLY this live user context: ${contextPayload}. Never diagnose or prescribe.`,
                 },
               ],
             },
@@ -371,11 +444,13 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole }) {
           }),
         }
       );
+      clearTimeout(timeoutId);
       if (!res.ok) return buildLocalDynamicReply(userText, targetLang);
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       return text || buildLocalDynamicReply(userText, targetLang);
     } catch {
+      clearTimeout(timeoutId);
       return buildLocalDynamicReply(userText, targetLang);
     }
   };
