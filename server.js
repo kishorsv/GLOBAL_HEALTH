@@ -7,6 +7,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.join(__dirname, '.env');
 const PORT = process.env.PORT || 3001;
 
+const STOP_WORDS = new Set([
+  'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why', 'how',
+  'are', 'was', 'were', 'is', 'am', 'be', 'been', 'being',
+  'have', 'has', 'had', 'do', 'does', 'did',
+  'will', 'would', 'could', 'should', 'can', 'may', 'might', 'must',
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'these', 'those',
+  'there', 'their', 'they', 'them', 'you', 'your', 'yours', 'my', 'mine',
+  'me', 'our', 'ours', 'she', 'her', 'hers', 'he', 'him', 'his', 'its',
+  'all', 'any', 'some', 'give', 'tell', 'show', 'get', 'please', 'about',
+  'info', 'details', 'detail', 'data', 'check', 'know', 'need', 'want',
+  'particular', 'current', 'currently', 'active', 'list', 'see', 'find',
+]);
+
 function loadEnvKey() {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY.trim();
   if (process.env.VITE_GEMINI_API_KEY) return process.env.VITE_GEMINI_API_KEY.trim();
@@ -44,6 +57,28 @@ function saveEnvKey(key) {
   }
 }
 
+function calcAge(dob) {
+  if (!dob) return null;
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return Math.max(0, age);
+}
+
+function scoreMatch(keywords, text) {
+  if (!keywords.length || !text) return 0;
+  const words = new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+  let score = 0;
+  for (const kw of keywords) {
+    if (words.has(kw)) score += 2;
+    else if (kw.length >= 4 && text.toLowerCase().includes(kw)) score += 1;
+  }
+  return score;
+}
+
 /**
  * Deterministic strict per-user Knowledge Base (KB) responder.
  * Answers strictly and ONLY from the provided `userContext` JSON of the logged-in page.
@@ -60,18 +95,22 @@ function answerFromUserKB(message, userContextStr) {
     return 'Unable to read logged-in user context.';
   }
 
-  const q = String(message || '').trim().toLowerCase();
-  const tokens = q.split(/\W+/).filter((w) => w.length >= 2);
+  const rawMsg = String(message || '').trim();
+  const q = rawMsg.toLowerCase();
+  const keywords = q
+    .split(/[^a-z0-9\u0900-\u0D7F]+/)
+    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
+
   const role = ctx.role;
   const p = role === 'doctor' ? ctx.unlockedPatient : ctx.profile;
   const doc = role === 'doctor' ? ctx.profile : null;
 
   if (role === 'doctor' && doc) {
-    if (q.includes('my name') || q.includes('who am i') || (q.includes('doctor') && !p)) {
+    if (q.includes('my name') || q.includes('who am i') || (!p && (q.includes('doctor') || q.includes('hospital')))) {
       return `Logged in as ${doc.fullName} (${doc.staffRole}, ${doc.department}) at ${doc.hospitalName} (ID: ${doc.id}, Reg: ${doc.registrationId}).`;
     }
     if (!p) {
-      return `Logged in as ${doc.fullName} (${doc.id}, ${doc.hospitalName}). Unlock a patient record on this page using their Health ID & Consent Token to query their records.`;
+      return `Logged in as ${doc.fullName} (${doc.id}, ${doc.hospitalName}). Unlock a patient record on this page using their Health ID & Consent Token to ask about that patient.`;
     }
   }
 
@@ -88,61 +127,109 @@ function answerFromUserKB(message, userContextStr) {
   const children = Array.isArray(p.children) ? p.children : [];
   const auditLog = Array.isArray(p.auditLog) ? p.auditLog : [];
 
+  // 1. Specific Demographic / Identity questions
+  if (q.includes('name') && !q.includes('drug') && !q.includes('med') && !q.includes('child') && !q.includes('doctor')) {
+    return `Patient Name: ${p.fullName} (Health ID: ${p.id}).`;
+  }
+  if (q.includes('age') || q.includes('old') || q.includes('dob') || q.includes('birth')) {
+    const age = calcAge(p.dob);
+    return `${p.fullName} — Date of Birth: ${p.dob || 'Not specified'}${age !== null ? ` (${age} years old)` : ''}.`;
+  }
+  if (q.includes('gender') || q.includes('sex')) {
+    return `${p.fullName}'s Gender: ${p.gender || 'Not specified'}.`;
+  }
+  if (q.includes('blood')) {
+    return `${p.fullName}'s Blood Group: ${p.bloodGroup || 'Not specified'}.`;
+  }
   if (q.includes('emergency')) {
     return `Emergency Contact for ${p.fullName}: ${p.emergencyContact || 'Not specified'}.`;
   }
-  if (q.includes('address')) {
+  if (q.includes('address') || q.includes('live') || q.includes('location')) {
     return `Address for ${p.fullName}: ${p.address || 'Not specified'}.`;
   }
-  if (q.includes('phone') || q.includes('mobile')) {
+  if (q.includes('phone') || q.includes('mobile') || q.includes('number') && !q.includes('policy')) {
     return `Phone for ${p.fullName}: ${p.phone || 'Not specified'}.`;
   }
-  if (q.includes('email')) {
+  if (q.includes('email') || q.includes('mail')) {
     return `Email for ${p.fullName}: ${p.email || 'Not specified'}.`;
-  }
-  if (q.includes('blood')) {
-    return `${p.fullName}'s Blood Group is ${p.bloodGroup || 'Not specified'}.`;
-  }
-  if (q.includes('dob') || q.includes('birth')) {
-    return `${p.fullName}'s Date of Birth is ${p.dob || 'Not specified'}.`;
   }
   if (q.includes('abha')) {
     return `ABHA ID for ${p.fullName}: ${p.abhaId || 'Not linked'}.`;
   }
   if (q.includes('token') || q.includes('consent')) {
-    return `Active Consent Token for ${p.fullName} (${p.id}): ${p.consentToken || 'No active token (revoked/expired)'}.`;
+    return `Consent Access Token for ${p.fullName} (${p.id}): ${p.consentToken || 'No active token (revoked/expired)'}.`;
   }
   if (q.includes('audit') || q.includes('security') || q.includes('log')) {
     if (auditLog.length === 0) return `No audit log entries for ${p.fullName}.`;
-    return `Audit Log for ${p.fullName} (${auditLog.length} entries):\n` +
-      auditLog.slice(0, 4).map((a) => `• ${a.timestamp} — ${a.actor} (${a.method}): ${a.scope}`).join('\n');
+    return `Security & Access Audit Log (${auditLog.length} entries):\n` +
+      auditLog.slice(0, 5).map((a) => `• ${a.timestamp} — ${a.actor} (${a.method}): ${a.scope}`).join('\n');
   }
 
-  const matchedMed = meds.find((m) =>
-    tokens.some((tok) => tok.length >= 3 && `${m.name} ${m.purpose}`.toLowerCase().includes(tok))
-  );
-  if (matchedMed) {
-    return `${matchedMed.name} (${matchedMed.status}): Dosage ${matchedMed.dosage}, Schedule: ${matchedMed.schedule}. Purpose: ${matchedMed.purpose}. Prescribed by: ${matchedMed.prescribedBy}.`;
+  // 2. Doctor / Facility questions
+  if (q.includes('doctor') || q.includes('physician') || q.includes('prescriber')) {
+    const docs = [...new Set([
+      ...records.map((r) => r.doctor).filter(Boolean),
+      ...meds.map((m) => m.prescribedBy).filter(Boolean),
+    ])];
+    return docs.length > 0
+      ? `Doctors on ${p.fullName}'s records: ${docs.join(', ')}.`
+      : `No doctor names recorded for ${p.fullName}.`;
+  }
+  if (q.includes('hospital') || q.includes('clinic') || q.includes('facility')) {
+    const facs = [...new Set([
+      ...records.map((r) => r.facility).filter(Boolean),
+      ...loops.map((c) => c.facility).filter(Boolean),
+    ])];
+    return facs.length > 0
+      ? `Facilities/Labs on ${p.fullName}'s records: ${facs.join(', ')}.`
+      : `No facilities recorded for ${p.fullName}.`;
   }
 
-  const matchedRec = records.find((r) => {
-    const hay = `${r.title} ${r.facility} ${r.doctor} ${r.category} ${r.summary} ${(r.findings || []).join(' ')}`.toLowerCase();
-    return tokens.some((tok) => tok.length >= 3 && hay.includes(tok));
-  });
-  if (matchedRec) {
-    return `Report "${matchedRec.title}" (${matchedRec.date}, ${matchedRec.facility}):\n${matchedRec.summary}\nFindings: ${(matchedRec.findings || []).join(' | ')}\nStatus: ${matchedRec.status === 'verified' ? 'Staff Verified' : 'Pending Verification'}.`;
+  // 3. Best-match search across Medicines, Reports, CareLoops (using non-stop-word keywords)
+  let bestMed = null;
+  let bestMedScore = 0;
+  for (const m of meds) {
+    const sc = scoreMatch(keywords, `${m.name} ${m.dosage} ${m.purpose} ${m.schedule}`);
+    if (sc > bestMedScore) {
+      bestMedScore = sc;
+      bestMed = m;
+    }
   }
 
-  const matchedLoop = loops.find((c) => {
-    const hay = `${c.title} ${c.facility} ${c.orderedBy} ${c.notes} ${c.qrToken}`.toLowerCase();
-    return tokens.some((tok) => tok.length >= 3 && hay.includes(tok));
-  });
-  if (matchedLoop) {
-    return `CareLoop "${matchedLoop.title}": Status ${matchedLoop.status.toUpperCase()}, Due ${matchedLoop.dueDate}, QR Token: ${matchedLoop.qrToken}. ${matchedLoop.notes}`;
+  let bestRec = null;
+  let bestRecScore = 0;
+  for (const r of records) {
+    const sc = scoreMatch(keywords, `${r.title} ${r.category} ${r.summary} ${(r.findings || []).join(' ')}`);
+    if (sc > bestRecScore) {
+      bestRecScore = sc;
+      bestRec = r;
+    }
   }
 
+  let bestLoop = null;
+  let bestLoopScore = 0;
+  for (const c of loops) {
+    const sc = scoreMatch(keywords, `${c.title} ${c.notes} ${c.qrToken} ${c.status}`);
+    if (sc > bestLoopScore) {
+      bestLoopScore = sc;
+      bestLoop = c;
+    }
+  }
+
+  // Return highest-scoring specific item if it's a clear match (>= 2)
+  if (bestMedScore >= 2 && bestMedScore >= bestRecScore && bestMedScore >= bestLoopScore) {
+    return `${bestMed.name} (${bestMed.status}): Dosage ${bestMed.dosage}, Schedule: ${bestMed.schedule}. Purpose: ${bestMed.purpose}. Prescribed by: ${bestMed.prescribedBy}.`;
+  }
+  if (bestRecScore >= 2 && bestRecScore >= bestLoopScore) {
+    return `Report "${bestRec.title}" (${bestRec.date}, ${bestRec.facility}):\n${bestRec.summary}\nFindings: ${(bestRec.findings || []).join(' | ')}\nStatus: ${bestRec.status === 'verified' ? 'Staff Verified' : 'Pending Verification'}.`;
+  }
+  if (bestLoopScore >= 2) {
+    return `CareLoop "${bestLoop.title}": Status ${bestLoop.status.toUpperCase()}, Due ${bestLoop.dueDate}, QR Token: ${bestLoop.qrToken}. ${bestLoop.notes}`;
+  }
+
+  // 4. Child Health (Ages 0-5)
   if (
-    q.includes('child') || q.includes('baby') || q.includes('vaccin') || q.includes('kid') ||
+    q.includes('child') || q.includes('baby') || q.includes('vaccin') || q.includes('kid') || q.includes('allerg') ||
     children.some((c) => q.includes(c.name.toLowerCase().split(' ')[0]))
   ) {
     if (p.gender !== 'Female') {
@@ -160,6 +247,7 @@ function answerFromUserKB(message, userContextStr) {
       .join('\n\n');
   }
 
+  // 5. Broad category queries
   if (q.includes('med') || q.includes('drug') || q.includes('dosage') || q.includes('pill') || q.includes('rx') || q.includes('दवा') || q.includes('ಔಷಧ') || q.includes('மருந்து') || q.includes('మందు')) {
     if (meds.length === 0) return `${p.fullName} has no medications recorded.`;
     return `Active Medications (${activeMeds.length}):\n` +
@@ -167,9 +255,9 @@ function answerFromUserKB(message, userContextStr) {
       (pastMeds.length > 0 ? `\n\nPast Medications (${pastMeds.length}):\n` + pastMeds.map((m) => `• ${m.name} (${m.dosage})`).join('\n') : '');
   }
 
-  if (q.includes('careloop') || q.includes('follow') || q.includes('qr') || q.includes('due') || q.includes('alert') || q.includes('ಕೇರ್') || q.includes('केयरलूप')) {
+  if (q.includes('careloop') || q.includes('follow') || q.includes('qr') || q.includes('due') || q.includes('alert') || q.includes('upcoming') || q.includes('next') || q.includes('ಕೇರ್') || q.includes('केयरलूप')) {
     if (loops.length === 0) return `${p.fullName} has no CareLoops recorded.`;
-    return `CareLoops for ${p.fullName}:\n` +
+    return `CareLoops for ${p.fullName} (${openLoops.length} open):\n` +
       loops.map((c) => `• ${c.title} — ${c.status.toUpperCase()} (Due: ${c.dueDate}, QR: ${c.qrToken})`).join('\n');
   }
 
@@ -177,20 +265,14 @@ function answerFromUserKB(message, userContextStr) {
     return `Insurance for ${p.fullName}: ${p.insuranceProvider || 'N/A'} (Policy: ${p.policyNumber || 'N/A'}). ${records.filter((r) => r.status === 'verified').length} verified report(s) and ${activeMeds.length} active med(s) ready for 1-click claim packet.`;
   }
 
-  if (q.includes('record') || q.includes('report') || q.includes('lab') || q.includes('history') || q.includes('summary') || q.includes('detail') || q.includes('रिपोर्ट') || q.includes('ವರದಿ')) {
+  if (q.includes('record') || q.includes('report') || q.includes('lab') || q.includes('history') || q.includes('summary') || q.includes('रिपोर्ट') || q.includes('ವರದಿ')) {
     if (records.length === 0) return `${p.fullName} has no medical records uploaded yet.`;
     return `Medical Records for ${p.fullName} (${records.length}):\n` +
       records.map((r) => `• ${r.date} — ${r.title} (${r.facility}): ${r.summary}`).join('\n');
   }
 
-  return [
-    `Account Summary for ${p.fullName} (${p.id}):`,
-    `• Demographics: ${p.gender}, DOB ${p.dob}, Blood Group ${p.bloodGroup}`,
-    `• Active Medications (${activeMeds.length}): ${activeMeds.map((m) => `${m.name} ${m.dosage}`).join(', ') || 'None'}`,
-    `• Medical Reports (${records.length}): ${records.map((r) => `${r.title} (${r.date})`).join(', ') || 'None'}`,
-    `• Open CareLoops (${openLoops.length}): ${openLoops.map((c) => `${c.title} (Due ${c.dueDate})`).join(', ') || 'None'}`,
-    `• Insurance: ${p.insuranceProvider || 'N/A'} (${p.policyNumber || 'N/A'})`,
-  ].join('\n');
+  // 6. Specific answer when query didn't match any stored field (never repeat a generic canned block)
+  return `No exact match found for "${rawMsg}" in ${p.fullName}'s (${p.id}) stored records.\nYou can ask about:\n• Medications (${activeMeds.map((m) => m.name).join(', ') || 'none'})\n• Reports (${records.map((r) => r.title).join(', ') || 'none'})\n• CareLoops (${openLoops.map((c) => c.title).join(', ') || 'none'})\n• Profile (age, blood group, ABHA, emergency contact, insurance${p.gender === 'Female' ? ', child health' : ''}).`;
 }
 
 async function callGeminiBackend({ apiKey, message, targetLanguage, history, userContext }) {
