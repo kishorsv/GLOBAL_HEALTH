@@ -201,27 +201,73 @@ def is_personal_data_query(q: str) -> bool:
 
 def answer_general_knowledge(query: str, target_language: str = "English") -> Optional[str]:
     q = (query or "").strip().lower()
-    if "blood pressure" in q:
+    if re.search(r"\b(who are you|what is your name|introduce yourself)\b", q):
         return (
-            "Blood pressure is the force of blood pushing against the walls of your arteries as your heart pumps:\n"
-            "• Systolic (top number): Pressure when the heart contracts (normal is typically < 120 mmHg).\n"
-            "• Diastolic (bottom number): Pressure when the heart rests between beats (normal is typically < 80 mmHg).\n"
-            "• Note: Always consult a licensed doctor for personal blood pressure interpretation."
+            "I am the GLOBAL HEALTH MediSense AI 2.0 Assistant. I can answer general health & technology questions, "
+            "explain how GLOBAL HEALTH works, and—when you are logged in—analyze your personal medical records, medications, and CareLoops."
+        )
+    if re.search(r"\b(how are you|how r u)\b", q):
+        return "I am doing great and ready to help! Ask me any general question or ask about your logged-in health records."
+    if re.search(r"\b(thank|thanks|thx)\b", q):
+        return "You're welcome! Let me know if you have any other questions."
+    if "blood pressure" in q or re.search(r"\bbp\b", q):
+        return (
+            "Blood pressure is the force of blood pushing against artery walls as your heart pumps:\n"
+            "• Systolic (top number): Pressure when the heart beats (typical normal < 120 mmHg).\n"
+            "• Diastolic (bottom number): Pressure when the heart rests (typical normal < 80 mmHg).\n"
+            "• Note: Always consult a licensed physician for personal blood pressure targets."
         )
     if "hba1c" in q or "a1c" in q:
         return (
-            "HbA1c (glycated hemoglobin) measures your average blood sugar levels over the past 2–3 months:\n"
+            "HbA1c (glycated hemoglobin) reflects your average blood glucose over the past 2–3 months:\n"
             "• Below 5.7%: Typical normal range\n"
             "• 5.7% – 6.4%: Prediabetes range\n"
-            "• 6.5% or higher: Diabetes range (consult your physician for target goals)."
+            "• 6.5% or higher: Diabetes range (consult your physician for personal targets)."
         )
-    if "how does ai work" in q or "artificial intelligence" in q:
+    if "diabetes" in q or "blood sugar" in q or "glucose" in q:
         return (
-            "Artificial Intelligence (AI) works by learning patterns from large datasets using mathematical models (such as neural networks) "
-            "to recognize language, images, or trends and generate helpful answers.\n"
-            "• In GLOBAL HEALTH (MediSense AI 2.0), AI helps organize uploaded reports, summarize timelines, and answer questions from your verified records."
+            "Diabetes is a condition where blood glucose (sugar) levels stay elevated because the body either doesn't produce enough insulin "
+            "or doesn't use insulin effectively. Monitoring fasting glucose, HbA1c, diet, exercise, and prescribed medications helps manage it."
         )
-    if any(g in q for g in ("hi", "hello", "hey", "namaste", "what can you do", "help", "ನಮಸ್ಕಾರ", "नमस्ते", "வணக்கம்", "నమస్కారం")):
+    if "cholesterol" in q or "ldl" in q or "hdl" in q or "lipid" in q:
+        return (
+            "A Lipid Panel measures blood fats:\n"
+            "• LDL ('bad' cholesterol): Can build up in artery walls if high.\n"
+            "• HDL ('good' cholesterol): Helps clear excess cholesterol.\n"
+            "• Triglycerides: Stored energy fats affected by diet and metabolism."
+        )
+    if "thyroid" in q or "tsh" in q:
+        return (
+            "TSH (Thyroid-Stimulating Hormone) regulates metabolism, energy, and temperature:\n"
+            "• High TSH often suggests an underactive thyroid (hypothyroidism).\n"
+            "• Low TSH often suggests an overactive thyroid (hyperthyroidism).\n"
+            "• Always review lab ranges with your doctor."
+        )
+    if "hemoglobin" in q or "ferritin" in q or "anemia" in q or "iron" in q:
+        return (
+            "Hemoglobin carries oxygen in red blood cells, while Ferritin reflects stored iron in the body. "
+            "Low hemoglobin or ferritin can cause fatigue and is commonly evaluated with a CBC and iron panel."
+        )
+    if "vitamin d" in q:
+        return (
+            "Vitamin D supports bone strength, calcium absorption, and immune health. "
+            "25-OH Vitamin D levels below 20–30 ng/mL are often considered deficient or insufficient."
+        )
+    if "fever" in q or "temperature" in q:
+        return (
+            "A fever is generally a body temperature of 100.4°F (38°C) or higher, usually indicating the immune system is fighting an infection. "
+            "Stay hydrated, rest, and seek medical care if it is very high or lasts more than 2–3 days."
+        )
+    if "how does ai work" in q or "what is ai" in q or "artificial intelligence" in q:
+        return (
+            "Artificial Intelligence (AI) learns patterns from data using mathematical models (like neural networks) to understand language, "
+            "answer questions, and assist workflows. In GLOBAL HEALTH, AI helps structure medical reports and answer questions from your verified records."
+        )
+    if "abha" in q:
+        return "ABHA (Ayushman Bharat Health Account) is a 14-digit digital health ID used in India to link and share health records across ABDM-compliant hospitals and labs with patient consent."
+    if "dpdp" in q or "privacy" in q:
+        return "India's DPDP Act 2023 requires explicit, unbundled user consent (Rule 3), easy consent withdrawal, parental consent for minors (Sec. 9), and audit logs for data access."
+    if any(g in q for g in ("hi", "hello", "hey", "namaste", "good morning", "good evening", "what can you do", "help", "ನಮಸ್ಕಾರ", "नमस्ते", "வணக்கம்", "నమస్కారం")):
         if target_language == "Kannada":
             return "ನಮಸ್ಕಾರ! ನಾನು GLOBAL HEALTH ಮೆಡಿಸೆನ್ಸ್ AI 2.0 ಸಹಾಯಕ. ಸಾಮಾನ್ಯ ಆರೋಗ್ಯ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸುತ್ತೇನೆ ಮತ್ತು ಲಾಗಿನ್ ಆದ ನಂತರ ನಿಮ್ಮ ವೈದ್ಯಕೀಯ ದಾಖಲೆಗಳನ್ನು ವಿಶ್ಲೇಷಿಸುತ್ತೇನೆ."
         if target_language == "Hindi":
@@ -235,7 +281,7 @@ def answer_general_knowledge(query: str, target_language: str = "English") -> Op
             "• I can answer general health and platform questions anytime.\n"
             "• Once you log in, I can also analyze your Excel medical records, medications, CareLoops, and insurance details."
         )
-    if any(k in q for k in ("global health", "careloop", "how it works", "about", "team", "orbit")):
+    if any(k in q for k in ("global health", "careloop", "how it works", "about", "team", "orbit", "hackbites", "aishwarya")):
         return (
             "GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) was built for HACKBITES 4.0 by Team Orbit 3.0 "
             "(Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya — Mysuru Royal Institute of Technology).\n"
@@ -340,15 +386,33 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
             lines.append(f"  - {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})")
         return "\n".join(lines)
 
+    if re.search(r"\bname\b", q) and not any(k in q for k in ("drug", "med", "child", "doctor", "report")):
+        return f"• Patient Name: {full_name} (Health ID: {pid})"
+    if re.search(r"\bgender\b", q):
+        return f"• Gender for {full_name}: {gender}"
     if re.search(r"\bblood\b", q):
         return f"• Blood Group for {full_name}: {blood}"
-    if re.search(r"\b(age|dob|birth)\b", q):
+    if re.search(r"\b(age|old|dob|birth)\b", q):
         age = calc_age(dob)
-        return f"• Date of Birth: {dob}" + (f" ({age} years)" if age is not None else "")
+        return f"• Date of Birth: {dob}" + (f" ({age} years old)" if age is not None else "")
     if re.search(r"\bemergency\b", q):
         return f"• Emergency Contact: {live.get('emergency_contact') or prof.get('emergency_contact') or 'N/A'}"
+    if re.search(r"\b(address|live|city)\b", q):
+        return f"• Address: {prof.get('address') or 'N/A'}"
+    if re.search(r"\b(phone|mobile)\b", q):
+        return f"• Phone: {prof.get('phone') or 'N/A'}"
+    if re.search(r"\b(email|mail)\b", q):
+        return f"• Email: {prof.get('email') or 'N/A'}"
     if re.search(r"\babha\b", q):
         return f"• ABHA ID: {live.get('abha_id') or prof.get('abha_id') or 'N/A'}"
+    if re.search(r"\b(token|consent)\b", q):
+        return f"• Consent Token ({pid}): {live.get('consentToken') or 'Check your Share with Doctor card'}"
+    if re.search(r"\b(doctor|physician|prescriber)\b", q):
+        docs = sorted({*(r.get("doctor") for r in records if r.get("doctor")), *(m.get("prescribedBy") or m.get("prescribed_by") for m in meds if (m.get("prescribedBy") or m.get("prescribed_by")))})
+        return f"• Doctors on {full_name}'s records: {', '.join(docs)}" if docs else "That detail is not present in your current records."
+    if re.search(r"\b(hospital|clinic|facility)\b", q):
+        facs = sorted({*(r.get("facility") for r in records if r.get("facility"))})
+        return f"• Facilities/Labs on {full_name}'s records: {', '.join(facs)}" if facs else "That detail is not present in your current records."
 
     best_med, best_med_sc = None, 0
     for m in meds:
