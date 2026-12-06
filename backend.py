@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from google.genai import types
@@ -74,17 +74,19 @@ def load_excel_for_user(target_user_id: str) -> Dict[str, Any]:
     Parse global_health_records.xlsx cleanly and filter strictly to `target_user_id`
     (case-insensitive, trimmed). Never returns rows for any other user.
     """
-    uid = (target_user_id or "").strip().upper()
+    uid = str(target_user_id or "").strip().lower()
     result: Dict[str, Any] = {
         "patient_profile": [],
         "medical_records": [],
         "medications": [],
         "care_loops": [],
         "child_health": [],
+        "matched_row_count": 0,
     }
     if not uid or not EXCEL_PATH.exists():
         return result
 
+    total_rows = 0
     try:
         sheets = pd.read_excel(EXCEL_PATH, sheet_name=None, engine="openpyxl")
         sheet_map = {
@@ -96,19 +98,28 @@ def load_excel_for_user(target_user_id: str) -> Dict[str, Any]:
         }
         for sheet_name, out_key in sheet_map.items():
             df = sheets.get(sheet_name)
-            if df is None or df.empty or "patient_id" not in df.columns:
+            if df is None or df.empty:
                 continue
-            mask = df["patient_id"].astype(str).str.strip().str.upper() == uid
+            id_cols = [c for c in df.columns if str(c).strip().lower() in ("patient_id", "user_id", "email")]
+            if not id_cols:
+                continue
+            mask = pd.Series(False, index=df.index)
+            for col in id_cols:
+                mask = mask | (df[col].astype(str).str.strip().str.lower() == uid)
             filtered = df[mask]
-            result[out_key] = _df_to_clean_records(filtered)
+            clean_rows = _df_to_clean_records(filtered)
+            result[out_key] = clean_rows
+            total_rows += len(clean_rows)
     except Exception as exc:
         logger.error("Excel parsing error for %s: %s", uid, exc)
+
+    result["matched_row_count"] = total_rows
+    logger.info("[CHAT DEBUG] Logged-in user: %s | Matched Excel rows: %d", target_user_id, total_rows)
     return result
 
 
 def get_other_user_identifiers(current_uid: str) -> List[str]:
-    """Return IDs & first names of OTHER users in the Excel sheet for leak-prevention checks only."""
-    uid = (current_uid or "").strip().upper()
+    uid = str(current_uid or "").strip().upper()
     others: List[str] = []
     if not EXCEL_PATH.exists():
         return others
@@ -129,7 +140,6 @@ def get_other_user_identifiers(current_uid: str) -> List[str]:
 
 
 def merge_excel_and_session_context(excel_data: Dict[str, Any], session_ctx: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """Combine filtered Excel rows with any newly created in-browser items for the SAME user."""
     if not session_ctx:
         return excel_data
     merged = dict(excel_data)
@@ -189,32 +199,68 @@ def is_personal_data_query(q: str) -> bool:
     return any(t in q for t in personal_triggers)
 
 
-def answer_logged_out_general(query: str) -> str:
+def answer_general_knowledge(query: str, target_language: str = "English") -> Optional[str]:
+    q = (query or "").strip().lower()
+    if "blood pressure" in q:
+        return (
+            "Blood pressure is the force of blood pushing against the walls of your arteries as your heart pumps:\n"
+            "• Systolic (top number): Pressure when the heart contracts (normal is typically < 120 mmHg).\n"
+            "• Diastolic (bottom number): Pressure when the heart rests between beats (normal is typically < 80 mmHg).\n"
+            "• Note: Always consult a licensed doctor for personal blood pressure interpretation."
+        )
+    if "hba1c" in q or "a1c" in q:
+        return (
+            "HbA1c (glycated hemoglobin) measures your average blood sugar levels over the past 2–3 months:\n"
+            "• Below 5.7%: Typical normal range\n"
+            "• 5.7% – 6.4%: Prediabetes range\n"
+            "• 6.5% or higher: Diabetes range (consult your physician for target goals)."
+        )
+    if "how does ai work" in q or "artificial intelligence" in q:
+        return (
+            "Artificial Intelligence (AI) works by learning patterns from large datasets using mathematical models (such as neural networks) "
+            "to recognize language, images, or trends and generate helpful answers.\n"
+            "• In GLOBAL HEALTH (MediSense AI 2.0), AI helps organize uploaded reports, summarize timelines, and answer questions from your verified records."
+        )
+    if any(g in q for g in ("hi", "hello", "hey", "namaste", "what can you do", "help", "ನಮಸ್ಕಾರ", "नमस्ते", "வணக்கம்", "నమస్కారం")):
+        if target_language == "Kannada":
+            return "ನಮಸ್ಕಾರ! ನಾನು GLOBAL HEALTH ಮೆಡಿಸೆನ್ಸ್ AI 2.0 ಸಹಾಯಕ. ಸಾಮಾನ್ಯ ಆರೋಗ್ಯ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸುತ್ತೇನೆ ಮತ್ತು ಲಾಗಿನ್ ಆದ ನಂತರ ನಿಮ್ಮ ವೈದ್ಯಕೀಯ ದಾಖಲೆಗಳನ್ನು ವಿಶ್ಲೇಷಿಸುತ್ತೇನೆ."
+        if target_language == "Hindi":
+            return "नमस्ते! मैं GLOBAL HEALTH मेडीसेंस AI 2.0 सहायक हूँ। मैं सामान्य प्रश्नों का उत्तर दे सकता हूँ और लॉगिन के बाद आपके मेडिकल रिकॉर्ड का विश्लेषण कर सकता हूँ।"
+        if target_language == "Tamil":
+            return "வணக்கம்! நான் GLOBAL HEALTH மெடிசென்ஸ் AI 2.0 உதவியாளர். பொதுவான கேள்விகளுக்கு பதிலளிப்பேன் மற்றும் உள்நுழைந்த பிறகு உங்கள் மருத்துவ பதிவுகளை பகுப்பாய்வு செய்வேன்."
+        if target_language == "Telugu":
+            return "నమస్కారం! నేను GLOBAL HEALTH మెడిసెన్స్ AI 2.0 సహాయకుడిని. సాధారణ ప్రశ్నలకు సమాధానం ఇస్తాను మరియు లాగిన్ అయిన తర్వాత మీ మెడికల్ రికార్డులను విశ్లేషిస్తాను."
+        return (
+            "Hello! I am the GLOBAL HEALTH MediSense AI 2.0 Assistant.\n"
+            "• I can answer general health and platform questions anytime.\n"
+            "• Once you log in, I can also analyze your Excel medical records, medications, CareLoops, and insurance details."
+        )
+    if any(k in q for k in ("global health", "careloop", "how it works", "about", "team", "orbit")):
+        return (
+            "GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) was built for Hackkshetra 3.0 by Team Orbit 3.0 "
+            "(Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya — Mysuru Royal Institute of Technology).\n"
+            "• Features: ID-Linked Digital Vault, Two-Code Doctor Consent, CareLoop Silence Detection & Lab QR, and 1-Click Insurance Packets."
+        )
+    return None
+
+
+def answer_logged_out_general(query: str, target_language: str = "English") -> str:
     q = (query or "").strip().lower()
     if is_personal_data_query(q):
         return (
-            "For privacy and security, I cannot access personal records while you are logged out. "
-            "Please log in with your account ID to view your personal data."
+            "For your privacy, I cannot access personal medical records while you are logged out. "
+            "Please log in to view your records."
         )
-    if any(g in q for g in ("hi", "hello", "hey", "namaste", "what can you do", "help")):
-        return (
-            "Hello! I am the GLOBAL HEALTH MediSense AI 2.0 Assistant.\n"
-            "• I can explain how GLOBAL HEALTH works (ID-Linked Digital Vault, Two-Code Doctor Consent, CareLoop & Lab QR, 1-Click Insurance Packets, and Mother/Child 0–5 Vault).\n"
-            "• Once you log in as a Patient or Hospital / Doctor, I can analyze and answer questions strictly from your own medical records."
-        )
-    if any(k in q for k in ("how", "work", "global health", "careloop", "qr", "insurance", "about", "team", "orbit")):
-        return (
-            "GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) organizes medical reports, prescriptions, follow-up CareLoops, and insurance packets under a Unique Health ID.\n"
-            "• Built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya — Mysuru Royal Institute of Technology).\n"
-            "• Please log in with your Patient or Doctor ID to view or ask about personal medical records."
-        )
+    general = answer_general_knowledge(query, target_language)
+    if general:
+        return general
     return (
-        "I can answer general questions about GLOBAL HEALTH workflows right now. "
-        "To ask about personal medical records, medications, or reports, please log in with your account ID."
+        "I am here to help with general questions and GLOBAL HEALTH workflows. "
+        "Please log in with your account ID if you would like me to analyze personal medical records."
     )
 
 
-def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid: str) -> str:
+def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid: str, target_language: str = "English") -> str:
     raw = (query or "").strip()
     q = raw.lower()
     keywords = [w for w in re.split(r"[^a-z0-9\u0900-\u0D7F]+", q) if len(w) >= 2 and w not in STOP_WORDS]
@@ -226,7 +272,6 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
     child_rows = user_excel_data.get("child_health") or []
     live = user_excel_data.get("live_session_summary") or {}
 
-    # Prefer live session arrays if present (they include Excel + any live browser uploads), else Excel rows
     records = live.get("live_records") or rec_rows
     meds = live.get("live_medications") or med_rows
     loops = live.get("live_care_loops") or loop_rows
@@ -240,6 +285,12 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
     blood = live.get("blood_group") or prof.get("blood_group") or "N/A"
     ins_provider = live.get("insurance_provider") or prof.get("insurance_provider") or "N/A"
     ins_policy = live.get("policy_number") or prof.get("policy_number") or "N/A"
+
+    # General non-personal questions
+    if not any(k in q for k in ("my ", "me ", "med", "record", "report", "careloop", "insurance", "child", "abha", "blood group", "dob", "emergency")):
+        general = answer_general_knowledge(query, target_language)
+        if general:
+            return general
 
     if re.fullmatch(r"(hi|hello|hey|namaste)[!.\s]*", q) or "what can you do" in q or q == "help":
         return (
@@ -255,6 +306,25 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
             "I am an informational record helper, not a doctor, so I cannot diagnose or change treatment.\n"
             f"• Your recorded medications: {', '.join(f'{m.get('name')} ({m.get('dosage')})' for m in meds) or 'None'}."
         )
+
+    # Combined or individual Medications + Latest Report queries
+    wants_meds = any(k in q for k in ("med", "drug", "dosage", "pill", "taking", "ಔಷಧ", "दवा", "மருந்து", "మందు"))
+    wants_reports = any(k in q for k in ("record", "report", "lab", "latest", "ವರದಿ", "रिपोर्ट", "அறிக்கை", "రిపోర్ట్"))
+
+    if wants_meds and wants_reports:
+        sections = []
+        if meds:
+            sections.append(
+                f"Current Medications for {full_name} ({len(meds)}):\n"
+                + "\n".join(f"• {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})" for m in meds)
+            )
+        if records:
+            r = records[0]
+            sections.append(
+                f"Latest Report ({r.get('date')} — {r.get('facility')}):\n"
+                f"• {r.get('title')}: {r.get('summary')}"
+            )
+        return "\n\n".join(sections) if sections else "That detail is not present in your current records."
 
     if any(k in q for k in ("summarize", "summary", "history", "insurance", "claim", "policy")):
         lines = [
@@ -299,14 +369,14 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
         findings_str = " | ".join(best_rec.get("findings")) if isinstance(best_rec.get("findings"), list) else str(best_rec.get("findings", ""))
         return f"• {best_rec.get('title')} ({best_rec.get('date')}): {best_rec.get('summary')} | Findings: {findings_str}"
 
-    if any(k in q for k in ("med", "drug", "dosage", "pill", "taking")):
+    if wants_meds:
         if not meds:
             return "That detail is not present in your current records."
         return f"Medications for {full_name}:\n" + "\n".join(
             f"• {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})" for m in meds
         )
 
-    if any(k in q for k in ("record", "report", "lab")):
+    if wants_reports:
         if not records:
             return "That detail is not present in your current records."
         return f"Medical Reports for {full_name}:\n" + "\n".join(
@@ -348,7 +418,7 @@ class ChatRequest(BaseModel):
     doctor_profile: Optional[Dict[str, Any]] = None
 
 
-app = FastAPI(title="GLOBAL HEALTH MediSense AI 2.0 Excel + Gemini Backend")
+app = FastAPI(title="GLOBAL HEALTH MediSense AI 2.0 Excel + Gemini + Voice Backend")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -366,124 +436,183 @@ def health():
     }
 
 
-@app.post("/api/v1/chat")
-def chat_v1(req: ChatRequest):
-    try:
-        # CASE A — User is NOT Logged In
-        if not req.session_user_id or not req.session_role:
-            api_key = load_gemini_api_key()
-            if is_personal_data_query(req.query.lower()):
-                return {
-                    "reply": (
-                        "For privacy and security, I cannot access personal records while you are logged out. "
-                        "Please log in with your account ID to view your personal data."
-                    ),
-                    "model": "privacy-guard",
-                }
-            if api_key:
-                try:
-                    client = genai.Client(api_key=api_key)
-                    sys_prompt = (
-                        f"You are the GLOBAL HEALTH MediSense AI 2.0 Assistant. Respond STRICTLY in {req.target_language}. "
-                        "The user is currently LOGGED OUT. Do NOT access, invent, or reveal any personal or patient records. "
-                        "Answer general questions about GLOBAL HEALTH, greetings, and healthcare workflows helpfully."
-                    )
-                    contents = [
-                        types.Content(role="user" if h.sender == "user" else "model", parts=[types.Part.from_text(text=h.text)])
-                        for h in req.history[-6:]
-                    ]
-                    contents.append(types.Content(role="user", parts=[types.Part.from_text(text=req.query)]))
-                    for model_name in ("gemini-4-hydrogen", "gemini-3.5-flash-lite"):
-                        try:
-                            resp = client.models.generate_content(
-                                model=model_name,
-                                contents=contents,
-                                config=types.GenerateContentConfig(system_instruction=sys_prompt, temperature=0.3),
-                            )
-                            if resp and resp.text:
-                                return {"reply": resp.text.strip(), "model": model_name}
-                        except Exception as exc:
-                            logger.warning("Gemini logged-out error (%s): %s", model_name, exc)
-                except Exception as exc:
-                    logger.warning("Gemini client error: %s", exc)
-            return {"reply": answer_logged_out_general(req.query), "model": "general-helper"}
+def _run_chat_pipeline(
+    query: str,
+    history: List[HistoryItem],
+    patient_id: Optional[str],
+    session_user_id: Optional[str],
+    session_role: Optional[str],
+    target_language: str,
+    patient_context: Optional[Dict[str, Any]],
+    doctor_profile: Optional[Dict[str, Any]],
+    audio_bytes: Optional[bytes] = None,
+    audio_mime: str = "audio/webm",
+) -> Dict[str, Any]:
+    api_key = load_gemini_api_key()
 
-        # CASE B — User IS Logged In
-        authorized_pid = (
-            req.session_user_id.strip()
-            if req.session_role == "patient"
-            else (req.patient_id or "").strip()
-        )
-
-        # Reject mismatched patient_id for patients
-        if req.session_role == "patient" and req.patient_id and req.patient_id.strip().upper() != req.session_user_id.strip().upper():
+    # CASE A — User is NOT Logged In
+    if not session_user_id or not session_role:
+        if query and is_personal_data_query(query.lower()):
             return {
-                "reply": f"For privacy and security, I can only access the currently logged-in account's records ({req.session_user_id}). I cannot view another person's medical records.",
+                "reply": (
+                    "For your privacy, I cannot access personal medical records while you are logged out. "
+                    "Please log in to view your records."
+                ),
                 "model": "privacy-guard",
             }
-
-        # Check if logged-in user is asking about ANOTHER user's ID or name
-        q_upper = req.query.upper()
-        q_lower = req.query.lower()
-        for other_id in get_other_user_identifiers(authorized_pid):
-            if len(other_id) >= 3 and (
-                re.search(rf"\b{re.escape(other_id)}\b", q_upper if other_id.isupper() else q_lower)
-            ):
-                return {
-                    "reply": f"For privacy and security, I can only access the currently logged-in account's records ({authorized_pid or req.session_user_id}). I cannot view another person's medical records.",
-                    "model": "privacy-guard",
-                }
-
-        # Doctor logged in with no patient unlocked yet
-        if req.session_role == "doctor" and not authorized_pid:
-            return {
-                "reply": f"Logged in as {req.doctor_profile.get('fullName', 'Doctor') if req.doctor_profile else req.session_user_id}. Please unlock a patient record with their Health ID and Consent Access Token to query their Excel records.",
-                "model": "doctor-awaiting-unlock",
-            }
-
-        # Parse Excel strictly for the authorized logged-in user ID
-        excel_data = load_excel_for_user(authorized_pid)
-        logged_in_user_excel_data = merge_excel_and_session_context(excel_data, req.patient_context)
-        excel_json = json.dumps(logged_in_user_excel_data, ensure_ascii=False, indent=2)
-
-        api_key = load_gemini_api_key()
         if api_key:
             try:
                 client = genai.Client(api_key=api_key)
-                system_instruction = (
-                    f"You are the GLOBAL HEALTH MediSense AI 2.0 Assistant. Respond STRICTLY in {req.target_language}.\n"
-                    f"1. Personal Record Queries: Analyze ONLY the LOGGED_IN_USER_EXCEL_DATA JSON below and answer accurately with exact values, dates, and bullet points.\n"
-                    f"2. If a requested detail is missing from their Excel rows, clearly say: 'That detail is not present in your current records.' Never hallucinate medical values.\n"
-                    f"3. General & Normal Conversation: Answer greetings and app usage questions naturally and helpfully.\n"
-                    f"4. Never provide an automated medical diagnosis or prescribe treatment.\n\n"
-                    f"LOGGED_IN_USER_EXCEL_DATA (ONLY FOR {authorized_pid}):\n{excel_json}"
+                sys_prompt = (
+                    "You are the GLOBAL HEALTH MediSense AI 2.0 Assistant. "
+                    "Always detect the language the user typed or spoke in, and reply in that EXACT same language "
+                    "(including Indian regional languages like Kannada, Hindi, Tamil, Telugu, etc.). "
+                    "The user is currently LOGGED OUT. Do NOT access, invent, or reveal any personal or patient records. "
+                    "If they ask about a specific patient's records, reply that you cannot access personal medical records while logged out. "
+                    "Answer any general questions naturally, accurately, and helpfully."
                 )
                 contents = [
                     types.Content(role="user" if h.sender == "user" else "model", parts=[types.Part.from_text(text=h.text)])
-                    for h in req.history[-8:]
+                    for h in history[-6:]
                 ]
-                contents.append(types.Content(role="user", parts=[types.Part.from_text(text=req.query)]))
+                user_parts = []
+                if audio_bytes:
+                    user_parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
+                if query:
+                    user_parts.append(types.Part.from_text(text=query))
+                contents.append(types.Content(role="user", parts=user_parts))
                 for model_name in ("gemini-4-hydrogen", "gemini-3.5-flash-lite"):
                     try:
                         resp = client.models.generate_content(
                             model=model_name,
                             contents=contents,
-                            config=types.GenerateContentConfig(system_instruction=system_instruction, temperature=0.2),
+                            config=types.GenerateContentConfig(system_instruction=sys_prompt, temperature=0.3),
                         )
                         if resp and resp.text:
                             return {"reply": resp.text.strip(), "model": model_name}
                     except Exception as exc:
-                        logger.warning("Gemini logged-in error (%s): %s", model_name, exc)
+                        logger.warning("Gemini logged-out error (%s): %s", model_name, exc)
             except Exception as exc:
                 logger.warning("Gemini client error: %s", exc)
+        return {"reply": answer_logged_out_general(query, target_language), "model": "general-helper"}
 
-        # Fallback to strict per-user Excel row search
-        reply = smart_excel_fallback(req.query, logged_in_user_excel_data, authorized_pid)
-        return {"reply": reply, "model": "excel-per-user-fallback"}
+    # CASE B — User IS Logged In
+    authorized_pid = session_user_id.strip() if session_role == "patient" else (patient_id or "").strip()
 
+    if session_role == "patient" and patient_id and patient_id.strip().upper() != session_user_id.strip().upper():
+        return {
+            "reply": f"For privacy and security, I can only access the currently logged-in account's records ({session_user_id}). I cannot view another person's medical records.",
+            "model": "privacy-guard",
+        }
+
+    if query:
+        q_upper = query.upper()
+        q_lower = query.lower()
+        for other_id in get_other_user_identifiers(authorized_pid):
+            if len(other_id) >= 3 and re.search(rf"\b{re.escape(other_id)}\b", q_upper if other_id.isupper() else q_lower):
+                return {
+                    "reply": f"For privacy and security, I can only access the currently logged-in account's records ({authorized_pid or session_user_id}). I cannot view another person's medical records.",
+                    "model": "privacy-guard",
+                }
+
+    if session_role == "doctor" and not authorized_pid:
+        return {
+            "reply": f"Logged in as {doctor_profile.get('fullName', 'Doctor') if doctor_profile else session_user_id}. Please unlock a patient record with their Health ID and Consent Access Token to query their Excel records.",
+            "model": "doctor-awaiting-unlock",
+        }
+
+    excel_data = load_excel_for_user(authorized_pid)
+    logged_in_user_excel_data = merge_excel_and_session_context(excel_data, patient_context)
+    excel_json = json.dumps(logged_in_user_excel_data, ensure_ascii=False, indent=2)
+
+    if api_key:
+        try:
+            client = genai.Client(api_key=api_key)
+            system_instruction = (
+                "You are the GLOBAL HEALTH MediSense AI 2.0 Assistant.\n"
+                "Always detect the language the user typed or spoke in, and reply in that EXACT same language "
+                "(including Indian regional languages like Kannada, Hindi, Tamil, Telugu, etc.).\n"
+                "1. Personal Record Queries: Analyze ONLY the LOGGED_IN_USER_EXCEL_DATA JSON below and answer accurately with exact values, dates, and bullet points.\n"
+                "2. If a requested personal detail is missing from their Excel rows, clearly say: 'That detail is not present in your current records.' Never hallucinate medical values.\n"
+                "3. General & Normal Conversation: Answer any general question naturally, accurately, and helpfully.\n"
+                "4. Never provide an automated medical diagnosis or prescribe treatment.\n\n"
+                f"LOGGED_IN_USER_EXCEL_DATA (ONLY FOR {authorized_pid}):\n{excel_json}"
+            )
+            contents = [
+                types.Content(role="user" if h.sender == "user" else "model", parts=[types.Part.from_text(text=h.text)])
+                for h in history[-8:]
+            ]
+            user_parts = []
+            if audio_bytes:
+                user_parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
+            if query:
+                user_parts.append(types.Part.from_text(text=query))
+            contents.append(types.Content(role="user", parts=user_parts))
+
+            for model_name in ("gemini-4-hydrogen", "gemini-3.5-flash-lite"):
+                try:
+                    resp = client.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=types.GenerateContentConfig(system_instruction=system_instruction, temperature=0.2),
+                    )
+                    if resp and resp.text:
+                        return {"reply": resp.text.strip(), "model": model_name}
+                except Exception as exc:
+                    logger.warning("Gemini logged-in error (%s): %s", model_name, exc)
+        except Exception as exc:
+            logger.warning("Gemini client error: %s", exc)
+
+    reply = smart_excel_fallback(query, logged_in_user_excel_data, authorized_pid, target_language)
+    return {"reply": reply, "model": "excel-per-user-fallback"}
+
+
+@app.post("/api/v1/chat")
+def chat_v1(req: ChatRequest):
+    try:
+        return _run_chat_pipeline(
+            query=req.query,
+            history=req.history,
+            patient_id=req.patient_id,
+            session_user_id=req.session_user_id,
+            session_role=req.session_role,
+            target_language=req.target_language,
+            patient_context=req.patient_context,
+            doctor_profile=req.doctor_profile,
+        )
     except Exception as exc:
         logger.exception("Unhandled error in /api/v1/chat: %s", exc)
-        return {
-            "reply": "I encountered a temporary issue reading your request, but your session is safe. Please try again.",
-            "model": "safe-error-recovery",
-        }
+        return {"reply": "I encountered a temporary issue, but your session is safe. Please try again.", "model": "safe-error-recovery"}
+
+
+@app.post("/api/v1/chat-audio")
+async def chat_audio_v1(
+    audio: UploadFile = File(...),
+    history: str = Form("[]"),
+    patient_id: Optional[str] = Form(None),
+    session_user_id: Optional[str] = Form(None),
+    session_role: Optional[str] = Form(None),
+    target_language: str = Form("English"),
+    patient_context: Optional[str] = Form(None),
+    doctor_profile: Optional[str] = Form(None),
+):
+    try:
+        audio_bytes = await audio.read()
+        hist_list = [HistoryItem(**h) for h in json.loads(history or "[]")]
+        p_ctx = json.loads(patient_context) if patient_context else None
+        d_prof = json.loads(doctor_profile) if doctor_profile else None
+        return _run_chat_pipeline(
+            query="Listen to the user's spoken audio and answer their question in the exact same spoken language.",
+            history=hist_list,
+            patient_id=patient_id,
+            session_user_id=session_user_id,
+            session_role=session_role,
+            target_language=target_language,
+            patient_context=p_ctx,
+            doctor_profile=d_prof,
+            audio_bytes=audio_bytes,
+            audio_mime=audio.content_type or "audio/webm",
+        )
+    except Exception as exc:
+        logger.exception("Unhandled error in /api/v1/chat-audio: %s", exc)
+        return {"reply": "Could not process audio input. Please try typing your question.", "model": "safe-audio-fallback"}

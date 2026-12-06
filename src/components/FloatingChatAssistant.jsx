@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { X, Send, Mic, MicOff, Volume2, VolumeX, Square } from 'lucide-react';
 import { BrandIcon } from './BrandLogo';
 import { LANGUAGES, t } from '../data/translations';
 
@@ -42,8 +42,10 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [speakingIdx, setSpeakingIdx] = useState(null);
   const [voiceStatus, setVoiceStatus] = useState('');
   const recognitionRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
 
   const [messages, setMessages] = useState([
     { sender: 'ai', text: INITIAL_GREETING[lang] || INITIAL_GREETING.en },
@@ -74,23 +76,32 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     };
   }, []);
 
-  const speakReply = (text, targetLang) => {
-    if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const stopSpeaking = () => {
+    window.speechSynthesis?.cancel?.();
+    setSpeakingIdx(null);
+  };
+
+  const speakReply = (text, targetLang, msgIdx = null) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
+      const detectedLang = detectScriptLanguage(text, targetLang);
       const clean = text.replace(/[•⚠️]/g, '').replace(/\n+/g, '. ');
       const utter = new SpeechSynthesisUtterance(clean);
-      const locale = SPEECH_LOCALE[targetLang] || 'en-IN';
+      const locale = SPEECH_LOCALE[detectedLang] || 'en-IN';
       utter.lang = locale;
       const voices = window.speechSynthesis.getVoices();
       const matched =
         voices.find((v) => v.lang.toLowerCase() === locale.toLowerCase()) ||
-        voices.find((v) => v.lang.toLowerCase().startsWith(targetLang));
+        voices.find((v) => v.lang.toLowerCase().startsWith(detectedLang));
       if (matched) utter.voice = matched;
       utter.rate = 1.0;
+      utter.onend = () => setSpeakingIdx(null);
+      utter.onerror = () => setSpeakingIdx(null);
+      setSpeakingIdx(msgIdx);
       window.speechSynthesis.speak(utter);
     } catch {
-      // ignore TTS errors
+      setSpeakingIdx(null);
     }
   };
 
@@ -166,8 +177,11 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         const errMsg = data?.detail || data?.error || `Unable to process query (${res.status}).`;
         setMessages((prev) => [...prev, { sender: 'ai', text: errMsg }]);
       } else {
-        setMessages((prev) => [...prev, { sender: 'ai', text: data.reply }]);
-        speakReply(data.reply, effectiveLang);
+        setMessages((prev) => {
+          const next = [...prev, { sender: 'ai', text: data.reply }];
+          if (voiceEnabled) speakReply(data.reply, effectiveLang, next.length - 1);
+          return next;
+        });
       }
     } catch {
       setMessages((prev) => [
@@ -374,7 +388,31 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
                   border: m.sender === 'user' ? 'none' : '1px solid rgba(168,213,229,0.6)',
                 }}
               >
-                {m.text}
+                <div>{m.text}</div>
+                {m.sender === 'ai' && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                    <button
+                      type="button"
+                      onClick={() => (speakingIdx === idx ? stopSpeaking() : speakReply(m.text, chatLang, idx))}
+                      title={speakingIdx === idx ? 'Stop Speaking' : 'Read Aloud'}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#3898B3',
+                        padding: 2,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {speakingIdx === idx ? <Square size={11} /> : <Volume2 size={12} />}
+                      {speakingIdx === idx ? 'Stop' : 'Speak'}
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
             {loading && (
