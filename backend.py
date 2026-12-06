@@ -150,6 +150,10 @@ def merge_excel_and_session_context(excel_data: Dict[str, Any], session_ctx: Opt
         "gender": session_ctx.get("gender", "N/A"),
         "blood_group": session_ctx.get("bloodGroup", "N/A"),
         "abha_id": session_ctx.get("abhaId", "N/A"),
+        "phone": session_ctx.get("phone", "N/A"),
+        "email": session_ctx.get("email", "N/A"),
+        "address": session_ctx.get("address", "N/A"),
+        "consentToken": session_ctx.get("consentToken", ""),
         "emergency_contact": session_ctx.get("emergencyContact", "N/A"),
         "insurance_provider": session_ctx.get("insuranceProvider", "N/A"),
         "policy_number": session_ctx.get("policyNumber", "N/A"),
@@ -566,11 +570,11 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
     if re.search(r"\bemergency\b", q):
         return f"• Emergency Contact: {live.get('emergency_contact') or prof.get('emergency_contact') or 'N/A'}"
     if re.search(r"\b(address|live|city)\b", q):
-        return f"• Address: {prof.get('address') or 'N/A'}"
+        return f"• Address: {live.get('address') or prof.get('address') or 'N/A'}"
     if re.search(r"\b(phone|mobile)\b", q):
-        return f"• Phone: {prof.get('phone') or 'N/A'}"
+        return f"• Phone: {live.get('phone') or prof.get('phone') or 'N/A'}"
     if re.search(r"\b(email|mail)\b", q):
-        return f"• Email: {prof.get('email') or 'N/A'}"
+        return f"• Email: {live.get('email') or prof.get('email') or 'N/A'}"
     if re.search(r"\babha\b", q):
         return f"• ABHA ID: {live.get('abha_id') or prof.get('abha_id') or 'N/A'}"
     if re.search(r"\b(token|consent)\b", q):
@@ -603,18 +607,20 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
 
     if wants_meds:
         if not meds:
-            return "I couldn't find this information in your available records."
+            return f"You currently have 0 active medications recorded in your account ({full_name} — {pid})."
         return f"Medications for {full_name}:\n" + "\n".join(
             f"• {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})" for m in meds
         )
 
     if wants_reports:
-        if not records:
-            return "I couldn't find this information in your available records."
         specific_terms = [
             k for k in keywords
             if k not in {"my", "what", "is", "are", "the", "latest", "report", "reports", "record", "records", "lab", "labs", "show", "me", "find", "check"}
         ]
+        if not records:
+            if specific_terms:
+                return "I couldn't find this information in your available records."
+            return f"You currently have 0 medical reports uploaded in your account ({full_name} — {pid}). You can upload a report using ReportSense AI on your dashboard."
         if specific_terms and best_rec_sc == 0:
             return "I couldn't find this information in your available records."
         return f"Medical Reports for {full_name}:\n" + "\n".join(
@@ -623,7 +629,7 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
 
     if any(k in q for k in ("careloop", "referral", "follow", "qr", "due")):
         if not loops:
-            return "I couldn't find this information in your available records."
+            return f"You currently have 0 CareLoop follow-ups in your account ({full_name} — {pid}). Follow-ups added by a doctor will appear here and in the CareLoops & QR tab."
         return f"CareLoops for {full_name}:\n" + "\n".join(
             f"• {c.get('title')} — {c.get('status')} (Due: {c.get('due_date') or c.get('dueDate')}, QR: {c.get('qr_token') or c.get('qrToken')})"
             for c in loops
@@ -631,7 +637,7 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
 
     if any(k in q for k in ("child", "baby", "vaccin")):
         if not children:
-            return "I couldn't find this information in your available records."
+            return f"You currently have 0 registered child profiles in your account ({full_name} — {pid})."
         return f"Child Health for {full_name}:\n" + "\n".join(
             f"• {c.get('child_name') or c.get('name')} (DOB: {c.get('dob')}, Blood: {c.get('blood_group') or c.get('bloodGroup')})"
             for c in children

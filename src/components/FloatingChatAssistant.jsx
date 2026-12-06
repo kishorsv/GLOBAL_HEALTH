@@ -46,6 +46,8 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
   const [voiceStatus, setVoiceStatus] = useState('');
   const recognitionRef = useRef(null);
   const mediaRecorderRef = useRef(null);
+  const messagesEndRef = useRef(null);
+  const sessionEpochRef = useRef(0);
 
   const [messages, setMessages] = useState([
     { sender: 'ai', text: INITIAL_GREETING[lang] || INITIAL_GREETING.en },
@@ -55,8 +57,15 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     setChatLang(lang || 'en');
   }, [lang]);
 
+  useEffect(() => {
+    if (open) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, loading, open]);
+
   // Keep closed by default on login/logout; clear chat history and close on logout or user/patient switch
   useEffect(() => {
+    sessionEpochRef.current += 1;
     recognitionRef.current?.stop?.();
     window.speechSynthesis?.cancel?.();
     setListening(false);
@@ -157,6 +166,8 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
           }
         : null;
 
+    const requestEpoch = sessionEpochRef.current;
+
     try {
       const res = await fetch('/api/v1/chat', {
         method: 'POST',
@@ -173,6 +184,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         }),
       });
       const data = await res.json();
+      if (requestEpoch !== sessionEpochRef.current) return;
       if (!res.ok) {
         const errMsg = data?.detail || data?.error || `Unable to process query (${res.status}).`;
         setMessages((prev) => [...prev, { sender: 'ai', text: errMsg }]);
@@ -184,6 +196,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         });
       }
     } catch {
+      if (requestEpoch !== sessionEpochRef.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -192,7 +205,9 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         },
       ]);
     } finally {
-      setLoading(false);
+      if (requestEpoch === sessionEpochRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -425,6 +440,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
                 {voiceStatus}
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           {/* Quick Chips */}
