@@ -354,6 +354,9 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
         )
 
     # Combined or individual Medications + Latest Report queries
+    wants_meds = any(k in q for k in ("med", "drug", "dosage", "pill", "taking", "ಔಷಧ", "दवा", "மருந்து", "మందు"))
+    wants_reports = any(k in q for k in ("record", "report", "lab", "latest", "ವರದಿ", "रिपोर्ट", "அறிக்கை", "రిపోర్ట్"))
+    wants_insurance = any(k in q for k in ("insurance", "policy", "claim", "fhir", "nhcx"))
 
     if wants_meds and wants_reports:
         sections = []
@@ -369,10 +372,6 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
                 f"• {r.get('title')}: {r.get('summary')}"
             )
         return "\n\n".join(sections) if sections else "That detail is not present in your current records."
-
-    wants_meds = any(k in q for k in ("med", "drug", "dosage", "pill", "taking", "ಔಷಧ", "दवा", "மருந்து", "మందు"))
-    wants_reports = any(k in q for k in ("record", "report", "lab", "latest", "ವರದಿ", "रिपोर्ट", "அறிக்கை", "రిపోర్ట్"))
-    wants_insurance = any(k in q for k in ("insurance", "policy", "claim", "fhir", "nhcx"))
 
     if wants_meds and wants_insurance:
         med_lines = "\n".join(f"• {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})" for m in meds) or "• None"
