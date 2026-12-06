@@ -3,6 +3,8 @@ import { X, Send, Mic, MicOff, Volume2, VolumeX, Square } from 'lucide-react';
 import { BrandIcon } from './BrandLogo';
 import { LANGUAGES, t } from '../data/translations';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
 const SPEECH_LOCALE = {
   en: 'en-IN',
   hi: 'hi-IN',
@@ -167,11 +169,14 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         : null;
 
     const requestEpoch = sessionEpochRef.current;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
 
     try {
-      const res = await fetch('/api/v1/chat', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           query: clean,
           history: snapshot,
@@ -183,11 +188,17 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
           doctor_profile: doctorProfile,
         }),
       });
-      const data = await res.json();
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json() : null;
       if (requestEpoch !== sessionEpochRef.current) return;
       if (!res.ok) {
         const errMsg = data?.detail || data?.error || `Unable to process query (${res.status}).`;
         setMessages((prev) => [...prev, { sender: 'ai', text: errMsg }]);
+      } else if (!data || typeof data.reply !== 'string') {
+        setMessages((prev) => [
+          ...prev,
+          { sender: 'ai', text: 'Unexpected response from the AI backend. Please verify VITE_API_BASE_URL.' },
+        ]);
       } else {
         setMessages((prev) => {
           const next = [...prev, { sender: 'ai', text: data.reply }];
@@ -195,16 +206,20 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
           return next;
         });
       }
-    } catch {
+    } catch (err) {
       if (requestEpoch !== sessionEpochRef.current) return;
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: 'ai',
-          text: 'Cannot reach the FastAPI backend on port 3001. Please start `npm run server`.',
-        },
-      ]);
+      const isLocalhost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      let msg = 'Cannot reach the FastAPI backend on port 3001. Please start `npm run server`.';
+      if (err?.name === 'AbortError') {
+        msg = 'The AI assistant request timed out. Please try again.';
+      } else if (!isLocalhost && !API_BASE_URL) {
+        msg = 'AI backend URL (VITE_API_BASE_URL) is not configured for this deployment.';
+      } else if (API_BASE_URL) {
+        msg = 'Unable to reach the AI backend service. Please try again shortly.';
+      }
+      setMessages((prev) => [...prev, { sender: 'ai', text: msg }]);
     } finally {
+      clearTimeout(timeoutId);
       if (requestEpoch === sessionEpochRef.current) {
         setLoading(false);
       }
@@ -219,9 +234,55 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     await processMessage(text);
   };
 
+  const sendAudioBlob = async (audioBlob) => {
+    const requestEpoch = sessionEpochRef.current;
+    const activePatient =
+      userRole === 'patient'
+        ? currentUser
+        : userRole === 'doctor'
+          ? unlockedPatient
+          : null;
+    setLoading(true);
+    setVoiceStatus('Processing voice...');
+    try {
+      const form = new FormData();
+      form.append('audio', audioBlob, 'voice.webm');
+      form.append('history', JSON.stringify(messages.slice(-6)));
+      if (activePatient?.id) form.append('patient_id', activePatient.id);
+      if (currentUser?.id) form.append('session_user_id', currentUser.id);
+      if (userRole) form.append('session_role', userRole);
+      form.append('target_language', LANG_NAME[chatLang] || 'English');
+      if (activePatient) form.append('patient_context', JSON.stringify(activePatient));
+      const res = await fetch(`${API_BASE_URL}/api/v1/chat-audio`, { method: 'POST', body: form });
+      const data = await res.json();
+      if (requestEpoch !== sessionEpochRef.current) return;
+      if (!res.ok) {
+        setMessages((prev) => [...prev, { sender: 'ai', text: data?.detail || 'Unsupported audio format.' }]);
+      } else {
+        setMessages((prev) => {
+          const next = [...prev, { sender: 'ai', text: data.reply }];
+          if (voiceEnabled) speakReply(data.reply, chatLang, next.length - 1);
+          return next;
+        });
+      }
+    } catch {
+      if (requestEpoch === sessionEpochRef.current) {
+        setMessages((prev) => [...prev, { sender: 'ai', text: 'Unable to send audio to the AI backend.' }]);
+      }
+    } finally {
+      if (requestEpoch === sessionEpochRef.current) {
+        setLoading(false);
+        setVoiceStatus('');
+      }
+    }
+  };
+
   const toggleVoiceInput = () => {
     if (listening) {
       recognitionRef.current?.stop?.();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
+      }
       setListening(false);
       setVoiceStatus('');
       return;
@@ -229,6 +290,24 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
+      if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+          const recorder = new MediaRecorder(stream);
+          const chunks = [];
+          recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+          recorder.onstop = () => {
+            stream.getTracks().forEach((tr) => tr.stop());
+            if (chunks.length) sendAudioBlob(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+          };
+          mediaRecorderRef.current = recorder;
+          recorder.start();
+          setListening(true);
+          setVoiceStatus('Recording... Tap mic again to send.');
+        }).catch(() => {
+          setVoiceStatus('Microphone permission denied. Please type your message.');
+        });
+        return;
+      }
       setVoiceStatus('Voice input not supported in this browser. Please type your message.');
       return;
     }

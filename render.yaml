@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: global-health-backend
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://global-health-tehq.vercel.app,http://localhost:5173,http://127.0.0.1:5173
