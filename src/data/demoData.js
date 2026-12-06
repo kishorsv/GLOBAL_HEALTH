@@ -364,3 +364,47 @@ export function calculateChildAgeText(dobString) {
   if (remMonths === 0) return `${years} yr${years > 1 ? 's' : ''}`;
   return `${years} yr${years > 1 ? 's' : ''} ${remMonths} mo`;
 }
+
+export function getCareLoopDueMs(loop) {
+  if (!loop) return Infinity;
+  if (loop.dueDatetime) {
+    const t = new Date(loop.dueDatetime).getTime();
+    if (!Number.isNaN(t)) return t;
+  }
+  if (!loop.dueDate) return Infinity;
+  const timePart = loop.dueTime && /^\d{2}:\d{2}/.test(loop.dueTime) ? loop.dueTime : '23:59';
+  const [y, m, d] = loop.dueDate.split('-').map(Number);
+  const [hh, mm] = timePart.split(':').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, hh || 23, mm || 59, 0, 0).getTime();
+}
+
+function formatDurationHuman(diffMs) {
+  const absMins = Math.max(1, Math.round(Math.abs(diffMs) / 60000));
+  if (absMins < 60) return `${absMins} min${absMins === 1 ? '' : 's'}`;
+  const hours = Math.floor(absMins / 60);
+  if (hours < 24) return `${hours} hr${hours === 1 ? '' : 's'}`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'}`;
+}
+
+export function evaluateCareLoopStatus(loop, nowMs = Date.now()) {
+  if (!loop) return { effectiveStatus: 'pending', timeText: '' };
+  if (loop.status === 'completed') {
+    return {
+      effectiveStatus: 'completed',
+      timeText: loop.completedDate ? `Closed ${loop.completedDate}` : 'Completed / Loop Closed',
+    };
+  }
+  const dueMs = getCareLoopDueMs(loop);
+  const diff = dueMs - nowMs;
+  if (diff >= 0) {
+    return {
+      effectiveStatus: 'pending',
+      timeText: `Due in ${formatDurationHuman(diff)}`,
+    };
+  }
+  return {
+    effectiveStatus: 'overdue',
+    timeText: `Overdue by ${formatDurationHuman(diff)}`,
+  };
+}

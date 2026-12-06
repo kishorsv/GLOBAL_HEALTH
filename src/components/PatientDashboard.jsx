@@ -27,7 +27,7 @@ import CareLoopQRTab from './CareLoopQRTab';
 import InsuranceTab from './InsuranceTab';
 import ChildHealthTab from './ChildHealthTab';
 import { LANGUAGES, t } from '../data/translations';
-import { calculateAge } from '../data/demoData';
+import { calculateAge, evaluateCareLoopStatus } from '../data/demoData';
 
 export default function PatientDashboard({
   lang,
@@ -38,7 +38,6 @@ export default function PatientDashboard({
   onAddRecord,
   onAddMedicine,
   onToggleMedicineStatus,
-  onSimulateOverdue,
   onCompleteCareLoopViaQR,
   onUpdateChildren,
   onGenerate30MinToken,
@@ -74,8 +73,12 @@ export default function PatientDashboard({
 
   const isFemale = patient.gender === 'Female';
   const activeMeds = (patient.medicines || []).filter((m) => m.status === 'active');
-  const overdueLoops = (patient.careLoops || []).filter((c) => c.status === 'overdue');
-  const openLoops = (patient.careLoops || []).filter((c) => c.status !== 'completed');
+  const evaluatedCareLoops = (patient.careLoops || []).map((c) => ({
+    ...c,
+    ...evaluateCareLoopStatus(c, nowMs),
+  }));
+  const overdueLoops = evaluatedCareLoops.filter((c) => c.effectiveStatus === 'overdue');
+  const openLoops = evaluatedCareLoops.filter((c) => c.effectiveStatus !== 'completed');
 
   const navItems = [
     { id: 'home', label: t(lang, 'navHome') },
@@ -513,15 +516,15 @@ export default function PatientDashboard({
               <div className="glass-card" style={{ padding: 22 }}>
                 <h3 style={{ fontSize: '1.06rem', fontWeight: 700, marginBottom: 12 }}>{t(lang, 'recentCareLoops')}</h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {patient.careLoops.slice(0, 3).map((c) => (
+                  {evaluatedCareLoops.slice(0, 3).map((c) => (
                     <div key={c.id} className="glass-subcard" style={{ padding: 13, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
                         <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{c.title}</div>
-                        <div style={{ fontSize: '0.76rem', color: '#64748B' }}>Due: {c.dueDate}</div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748B' }}>Due: {c.dueDate}{c.dueTime ? ` ${c.dueTime}` : ''} • {c.timeText}</div>
                       </div>
-                      <span className={`badge ${c.status === 'completed' ? 'badge-emerald' : c.status === 'overdue' ? 'badge-coral' : 'badge-amber'}`}>
-                        {c.status === 'completed' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                        {c.status}
+                      <span className={`badge ${c.effectiveStatus === 'completed' ? 'badge-emerald' : c.effectiveStatus === 'overdue' ? 'badge-coral' : 'badge-amber'}`}>
+                        {c.effectiveStatus === 'completed' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                        {c.effectiveStatus === 'completed' ? 'Completed' : c.effectiveStatus === 'overdue' ? 'Overdue' : 'Pending'}
                       </span>
                     </div>
                   ))}
@@ -564,7 +567,6 @@ export default function PatientDashboard({
           <CareLoopQRTab
             lang={lang}
             patient={patient}
-            onSimulateOverdue={onSimulateOverdue}
             onCompleteCareLoopViaQR={onCompleteCareLoopViaQR}
           />
         )}

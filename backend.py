@@ -436,6 +436,39 @@ def health():
     }
 
 
+@app.post("/api/v1/careloops/evaluate")
+def evaluate_careloops_endpoint(payload: Dict[str, Any]):
+    """Real-time backend CareLoop Closure Engine: evaluates due_datetime against current server datetime."""
+    loops = payload.get("careLoops") or []
+    now = datetime.now()
+    evaluated = []
+    overdue_count = 0
+    for c in loops:
+        status = str(c.get("status", "pending")).lower()
+        if status == "completed":
+            evaluated.append({**c, "effectiveStatus": "completed"})
+            continue
+        due_dt_str = c.get("dueDatetime") or c.get("due_datetime")
+        due_dt = None
+        if due_dt_str:
+            try:
+                due_dt = datetime.fromisoformat(str(due_dt_str).replace("Z", ""))
+            except ValueError:
+                due_dt = None
+        if due_dt is None and c.get("dueDate"):
+            t_part = c.get("dueTime") or "23:59"
+            try:
+                due_dt = datetime.fromisoformat(f"{c['dueDate']}T{t_part}:00")
+            except ValueError:
+                due_dt = None
+        if due_dt and now > due_dt:
+            overdue_count += 1
+            evaluated.append({**c, "effectiveStatus": "overdue"})
+        else:
+            evaluated.append({**c, "effectiveStatus": "pending"})
+    return {"evaluated": evaluated, "overdueCount": overdue_count, "checkedAt": now.isoformat()}
+
+
 def _run_chat_pipeline(
     query: str,
     history: List[HistoryItem],

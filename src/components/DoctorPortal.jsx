@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   ShieldCheck,
@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import DocumentViewerModal, { downloadRecordDocument } from './DocumentViewerModal';
-import { calculateAge, calculateChildAgeText } from '../data/demoData';
+import { calculateAge, calculateChildAgeText, evaluateCareLoopStatus } from '../data/demoData';
 import { LANGUAGES, t } from '../data/translations';
 
 export default function DoctorPortal({
@@ -57,7 +57,14 @@ export default function DoctorPortal({
   // New Referral / CareLoop form
   const [loopTitle, setLoopTitle] = useState('');
   const [loopDue, setLoopDue] = useState('');
+  const [loopDueTime, setLoopDueTime] = useState('');
   const [loopNotes, setLoopNotes] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   const activePatient = patients.find((p) => p.id === activePatientId) || null;
 
@@ -188,18 +195,22 @@ export default function DoctorPortal({
   const handleCreateCareLoop = (e) => {
     e.preventDefault();
     if (!activePatient || !loopTitle.trim() || !loopDue) return;
+    const effectiveTime = loopDueTime && /^\d{2}:\d{2}/.test(loopDueTime) ? loopDueTime : '23:59';
     onAddCareLoopToPatient(activePatient.id, {
       id: `CL-${Math.floor(100 + Math.random() * 899)}`,
       title: loopTitle.trim(),
       orderedBy: doctor.fullName,
       facility: doctor.hospitalName,
       dueDate: loopDue,
+      dueTime: effectiveTime,
+      dueDatetime: `${loopDue}T${effectiveTime}:00`,
       status: 'pending',
       qrToken: `QR-GH-${Math.floor(1000 + Math.random() * 8999)}`,
       notes: loopNotes.trim() || 'Ordered via Clinical CareLoop Portal.',
     });
     setLoopTitle('');
     setLoopDue('');
+    setLoopDueTime('');
     setLoopNotes('');
   };
 
@@ -509,21 +520,25 @@ export default function DoctorPortal({
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{t(lang, 'careLoopsQR')}</h3>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {activePatient.careLoops.map((c) => (
+                  {activePatient.careLoops.map((c) => {
+                    const ev = evaluateCareLoopStatus(c, nowMs);
+                    return (
                     <div key={c.id} className="glass-subcard" style={{ padding: 13, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <div>
                         <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{c.title}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#64748B' }}>Due: {c.dueDate} • {c.qrToken}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                          Due: {c.dueDate}{c.dueTime ? ` ${c.dueTime}` : ''} • {ev.timeText} • {c.qrToken}
+                        </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {c.status === 'overdue' && (
-                          <span className="badge badge-coral"><AlertTriangle size={12} /> CareGap</span>
+                        {ev.effectiveStatus === 'overdue' && (
+                          <span className="badge badge-coral"><AlertTriangle size={12} /> Overdue — CareGap</span>
                         )}
-                        {c.status === 'pending' && <span className="badge badge-amber">Pending</span>}
-                        {c.status === 'completed' && (
-                          <span className="badge badge-emerald"><CheckCircle2 size={12} /> {t(lang, 'closedVerified')}</span>
+                        {ev.effectiveStatus === 'pending' && <span className="badge badge-amber">Pending Follow-Up</span>}
+                        {ev.effectiveStatus === 'completed' && (
+                          <span className="badge badge-emerald"><CheckCircle2 size={12} /> Completed</span>
                         )}
-                        {c.status !== 'completed' && (
+                        {ev.effectiveStatus !== 'completed' && (
                           <button
                             type="button"
                             className="btn-glass"
@@ -535,7 +550,8 @@ export default function DoctorPortal({
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -548,13 +564,27 @@ export default function DoctorPortal({
                   onChange={(e) => setLoopTitle(e.target.value)}
                   required
                 />
-                <input
-                  type="date"
-                  className="glass-input"
-                  value={loopDue}
-                  onChange={(e) => setLoopDue(e.target.value)}
-                  required
-                />
+                <div className="grid-2" style={{ gap: 8 }}>
+                  <div>
+                    <label className="field-label">Due Date *</label>
+                    <input
+                      type="date"
+                      className="glass-input"
+                      value={loopDue}
+                      onChange={(e) => setLoopDue(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Due Time (Optional)</label>
+                    <input
+                      type="time"
+                      className="glass-input"
+                      value={loopDueTime}
+                      onChange={(e) => setLoopDueTime(e.target.value)}
+                    />
+                  </div>
+                </div>
                 <input
                   className="glass-input"
                   placeholder="Clinical instructions"

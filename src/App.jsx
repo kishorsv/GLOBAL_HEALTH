@@ -4,7 +4,7 @@ import AuthModal from './components/AuthModal';
 import PatientDashboard from './components/PatientDashboard';
 import DoctorPortal from './components/DoctorPortal';
 import FloatingChatAssistant from './components/FloatingChatAssistant';
-import { INITIAL_PATIENTS, INITIAL_DOCTORS } from './data/demoData';
+import { INITIAL_PATIENTS, INITIAL_DOCTORS, evaluateCareLoopStatus } from './data/demoData';
 
 const PATIENTS_STORAGE_KEY = 'global_health_patients_v3';
 const DOCTORS_STORAGE_KEY = 'global_health_doctors_v3';
@@ -43,6 +43,47 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [doctors]);
+
+  // Real-Time CareLoop Closure Engine: auto-detect overdue deadlines & log CareGap Radar alerts
+  useEffect(() => {
+    const checkDeadlines = () => {
+      const now = Date.now();
+      setPatients((prev) => {
+        let changed = false;
+        const next = prev.map((p) => {
+          const newAlerts = [];
+          const updatedLoops = (p.careLoops || []).map((c) => {
+            if (c.status === 'completed') return c;
+            const ev = evaluateCareLoopStatus(c, now);
+            if (ev.effectiveStatus === 'overdue' && !c.overdueLogged) {
+              changed = true;
+              newAlerts.push({
+                id: `AUD-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+                timestamp: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+                actor: 'CareGap Radar Engine (Real-Time)',
+                scope: `CareLoop "${c.title}" passed deadline (${c.dueDate}${c.dueTime ? ' ' + c.dueTime : ''}) — marked Overdue`,
+                method: 'Real-Time Deadline Monitor',
+              });
+              return { ...c, status: 'overdue', overdueLogged: true };
+            }
+            return c;
+          });
+          if (newAlerts.length > 0) {
+            return {
+              ...p,
+              careLoops: updatedLoops,
+              auditLog: [...newAlerts, ...(p.auditLog || [])],
+            };
+          }
+          return p;
+        });
+        return changed ? next : prev;
+      });
+    };
+    checkDeadlines();
+    const timer = setInterval(checkDeadlines, 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Auth state: null when on public landing page
   const [session, setSession] = useState(null); // { role: 'patient' | 'doctor', id: string }
@@ -202,14 +243,6 @@ export default function App() {
                 ...p,
                 medicines: p.medicines.map((m) =>
                   m.id === medId ? { ...m, status: 'past', endDate: new Date().toISOString().slice(0, 10) } : m
-                ),
-              }))
-            }
-            onSimulateOverdue={(loopId) =>
-              updatePatientById(currentPatient.id, (p) => ({
-                ...p,
-                careLoops: p.careLoops.map((c) =>
-                  c.id === loopId ? { ...c, status: 'overdue' } : c
                 ),
               }))
             }

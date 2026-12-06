@@ -1,22 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QrCode, AlertTriangle, CheckCircle2, Clock, Radio, UploadCloud, X, Copy, Download, RefreshCw } from 'lucide-react';
 import QRCode from 'qrcode';
 import { t } from '../data/translations';
+import { evaluateCareLoopStatus } from '../data/demoData';
 import RealQRCode from './RealQRCode';
 
 export default function CareLoopQRTab({
   lang = 'en',
   patient,
-  onSimulateOverdue,
   onCompleteCareLoopViaQR,
 }) {
   const [qrLoop, setQrLoop] = useState(null);
   const [activeToken, setActiveToken] = useState('');
   const [copiedToken, setCopiedToken] = useState(false);
   const [labResultNote, setLabResultNote] = useState('Diagnostic test completed within normal clinical range.');
+  const [nowMs, setNowMs] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   const careLoops = patient.careLoops || [];
-  const overdueCount = careLoops.filter((c) => c.status === 'overdue').length;
+  const evaluatedLoops = careLoops.map((c) => ({
+    ...c,
+    ...evaluateCareLoopStatus(c, nowMs),
+  }));
+  const overdueCount = evaluatedLoops.filter((c) => c.effectiveStatus === 'overdue').length;
 
   const openQrModal = (loop) => {
     setQrLoop(loop);
@@ -85,7 +95,7 @@ export default function CareLoopQRTab({
 
         {overdueCount > 0 ? (
           <span className="badge badge-coral" style={{ padding: '8px 14px', fontSize: '0.84rem' }}>
-            <AlertTriangle size={15} /> {overdueCount} {t(lang, 'overdueAlert')}
+            <AlertTriangle size={15} /> {overdueCount} CareGap Alert(s) Detected — Action Required
           </span>
         ) : (
           <span className="badge badge-emerald" style={{ padding: '8px 14px', fontSize: '0.84rem' }}>
@@ -96,16 +106,17 @@ export default function CareLoopQRTab({
 
       {/* CareLoop Cards */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {careLoops.map((loop) => {
-          const isOverdue = loop.status === 'overdue';
-          const isCompleted = loop.status === 'completed';
+        {evaluatedLoops.map((loop) => {
+          const isOverdue = loop.effectiveStatus === 'overdue';
+          const isCompleted = loop.effectiveStatus === 'completed';
           return (
             <div
               key={loop.id}
               className="glass-card"
               style={{
                 padding: 22,
-                borderColor: isOverdue ? 'rgba(244, 63, 94, 0.45)' : undefined,
+                borderColor: isOverdue ? 'rgba(244, 63, 94, 0.5)' : undefined,
+                background: isOverdue ? 'rgba(255, 241, 242, 0.72)' : undefined,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
@@ -113,21 +124,21 @@ export default function CareLoopQRTab({
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                     {isCompleted && (
                       <span className="badge badge-emerald">
-                        <CheckCircle2 size={12} /> {t(lang, 'closedVerified')}
+                        <CheckCircle2 size={12} /> Completed / Loop Closed
                       </span>
                     )}
-                    {loop.status === 'pending' && (
+                    {loop.effectiveStatus === 'pending' && (
                       <span className="badge badge-amber">
-                        <Clock size={12} /> {t(lang, 'pendingFollowUp')}
+                        <Clock size={12} /> Pending Follow-Up
                       </span>
                     )}
                     {isOverdue && (
                       <span className="badge badge-coral">
-                        <AlertTriangle size={12} /> {t(lang, 'overdueAlert')}
+                        <AlertTriangle size={12} /> Overdue — CareGap Alert
                       </span>
                     )}
-                    <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
-                      Due: <strong>{loop.dueDate}</strong>
+                    <span style={{ fontSize: '0.8rem', color: isOverdue ? '#BE123C' : '#64748B', fontWeight: 600 }}>
+                      Due: {loop.dueDate}{loop.dueTime ? ` ${loop.dueTime}` : ''} • {loop.timeText}
                     </span>
                   </div>
 
@@ -139,15 +150,6 @@ export default function CareLoopQRTab({
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {loop.status === 'pending' && (
-                    <button
-                      type="button"
-                      className="btn-danger-glass"
-                      onClick={() => onSimulateOverdue(loop.id)}
-                    >
-                      <AlertTriangle size={14} /> {t(lang, 'simulateOverdue')}
-                    </button>
-                  )}
                   {!isCompleted && (
                     <button
                       type="button"
