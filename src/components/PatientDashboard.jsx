@@ -582,13 +582,13 @@ export default function PatientDashboard({
             <div className="glass-panel-solid" style={{ padding: 28 }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                 <span className="badge badge-aqua">About GLOBAL HEALTH</span>
-                <span className="badge badge-emerald">Hackkshetra 3.0 • Team Orbit 3.0</span>
+                <span className="badge badge-emerald">HACKBITES 4.0 • Team Orbit 3.0</span>
               </div>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: 10 }}>
                 MediSense AI 2.0 / CareLoop Architecture
               </h2>
               <p style={{ fontSize: '0.94rem', color: '#475569', lineHeight: 1.65, maxWidth: 860, marginBottom: 14 }}>
-                GLOBAL HEALTH is a patient-centric digital health documentation, care-continuity, and insurance-readiness platform built for <strong>Hackkshetra 3.0</strong> by <strong>Team Orbit 3.0</strong> (<strong>Kishor S V</strong>, <strong>Yashas Gowda A V</strong>, <strong>Yogananda H S</strong>, and <strong>Aishwarya</strong> from <strong>Mysuru Royal Institute of Technology</strong>).
+                GLOBAL HEALTH is a patient-centric digital health documentation, care-continuity, and insurance-readiness platform built for <strong>HACKBITES 4.0</strong> by <strong>Team Orbit 3.0</strong> (<strong>Kishor S V</strong>, <strong>Yashas Gowda A V</strong>, <strong>Yogananda H S</strong>, and <strong>Aishwarya</strong> from <strong>Mysuru Royal Institute of Technology</strong>).
               </p>
               <div className="grid-3">
                 <div className="glass-subcard" style={{ padding: 16 }}>

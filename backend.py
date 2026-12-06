@@ -237,7 +237,7 @@ def answer_general_knowledge(query: str, target_language: str = "English") -> Op
         )
     if any(k in q for k in ("global health", "careloop", "how it works", "about", "team", "orbit")):
         return (
-            "GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) was built for Hackkshetra 3.0 by Team Orbit 3.0 "
+            "GLOBAL HEALTH (MediSense AI 2.0 / CareLoop) was built for HACKBITES 4.0 by Team Orbit 3.0 "
             "(Kishor S V, Yashas Gowda A V, Yogananda H S, and Aishwarya — Mysuru Royal Institute of Technology).\n"
             "• Features: ID-Linked Digital Vault, Two-Code Doctor Consent, CareLoop Silence Detection & Lab QR, and 1-Click Insurance Packets."
         )

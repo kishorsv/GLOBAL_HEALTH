@@ -53,7 +53,7 @@ export const TRANSLATIONS = {
     motherChildTitle: 'Mother & Child + Insurance',
     motherChildLine: 'Pediatric vaccines & 1-click claim packet.',
     previewMotherDemo: 'Preview Demo',
-    footerCredit: 'Built for Hackkshetra 3.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, Aishwarya — Mysuru Royal Institute of Technology)',
+    footerCredit: 'Built for HACKBITES 4.0 by Team Orbit 3.0 (Kishor S V, Yashas Gowda A V, Yogananda H S, Aishwarya — Mysuru Royal Institute of Technology)',
 
     // Auth Modal
     globalHealthAccess: 'GLOBAL HEALTH Access',
@@ -256,7 +256,7 @@ export const TRANSLATIONS = {
     motherChildTitle: 'माँ और शिशु + बीमा',
     motherChildLine: 'बाल टीकाकरण और 1-क्लिक क्लेम पैकेट।',
     previewMotherDemo: 'डेमो देखें',
-    footerCredit: 'Hackkshetra 3.0 के लिए Team Orbit 3.0 द्वारा निर्मित (किशोर एस वी, यशस गौड़ा ए वी, योगानंद एच एस, ऐश्वर्या — मैसूरु रॉयल इंस्टीट्यूट ऑफ टेक्नोलॉजी)',
+    footerCredit: 'HACKBITES 4.0 के लिए Team Orbit 3.0 द्वारा निर्मित (किशोर एस वी, यशस गौड़ा ए वी, योगानंद एच एस, ऐश्वर्या — मैसूरु रॉयल इंस्टीट्यूट ऑफ टेक्नोलॉजी)',
 
     globalHealthAccess: 'GLOBAL HEALTH एक्सेस',
     signInTitle: 'अपने पोर्टल में साइन इन करें',
@@ -444,7 +444,7 @@ export const TRANSLATIONS = {
     motherChildTitle: 'ತಾಯಿ ಮತ್ತು ಮಗು + ವಿಮೆ',
     motherChildLine: 'ಮಕ್ಕಳ ಲಸಿಕೆಗಳು ಮತ್ತು 1-ಕ್ಲಿಕ್ ವಿಮಾ ಪ್ಯಾಕೆಟ್.',
     previewMotherDemo: 'ಡೆಮೋ ನೋಡಿ',
-    footerCredit: 'Hackkshetra 3.0 ಗಾಗಿ Team Orbit 3.0 ನಿರ್ಮಿಸಿದೆ (ಕಿಶೋರ್ ಎಸ್ ವಿ, ಯಶಸ್ ಗೌಡ ಎ ವಿ, ಯೋಗಾನಂದ ಎಚ್ ಎಸ್, ಐಶ್ವರ್ಯ — ಮೈಸೂರು ರಾಯಲ್ ಇನ್‌ಸ್ಟಿಟ್ಯೂಟ್ ಆಫ್ ಟೆಕ್ನಾಲಜಿ)',
+    footerCredit: 'HACKBITES 4.0 ಗಾಗಿ Team Orbit 3.0 ನಿರ್ಮಿಸಿದೆ (ಕಿಶೋರ್ ಎಸ್ ವಿ, ಯಶಸ್ ಗೌಡ ಎ ವಿ, ಯೋಗಾನಂದ ಎಚ್ ಎಸ್, ಐಶ್ವರ್ಯ — ಮೈಸೂರು ರಾಯಲ್ ಇನ್‌ಸ್ಟಿಟ್ಯೂಟ್ ಆಫ್ ಟೆಕ್ನಾಲಜಿ)',
 
     globalHealthAccess: 'GLOBAL HEALTH ಪ್ರವೇಶ',
     signInTitle: 'ನಿಮ್ಮ ಪೋರ್ಟಲ್‌ಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ',
@@ -632,7 +632,7 @@ export const TRANSLATIONS = {
     motherChildTitle: 'தாய் & சேய் + காப்பீடு',
     motherChildLine: 'குழந்தை தடுப்பூசி & 1-கிளிக் காப்பீடு.',
     previewMotherDemo: 'மாதிரி காண்க',
-    footerCredit: 'Hackkshetra 3.0 க்காக Team Orbit 3.0 உருவாக்கியது (கிஷோர் எஸ் வி, யஷஸ் கவுடா ஏ வி, யோகானந்தா எச் எஸ், ஐஸ்வர்யா — மைசூரு ராயல் இன்ஸ்டிடியூட் ஆஃப் டெக்னாலஜி)',
+    footerCredit: 'HACKBITES 4.0 க்காக Team Orbit 3.0 உருவாக்கியது (கிஷோர் எஸ் வி, யஷஸ் கவுடா ஏ வி, யோகானந்தா எச் எஸ், ஐஸ்வர்யா — மைசூரு ராயல் இன்ஸ்டிடியூட் ஆஃப் டெக்னாலஜி)',
 
     globalHealthAccess: 'GLOBAL HEALTH அணுகல்',
     signInTitle: 'உங்கள் போர்ட்டலில் உள்நுழையவும்',
@@ -820,7 +820,7 @@ export const TRANSLATIONS = {
     motherChildTitle: 'తల్లి & శిశు + బీమా',
     motherChildLine: 'శిశు టీకాలు & 1-క్లిక్ క్లెయిమ్ ప్యాకెట్.',
     previewMotherDemo: 'డెమో చూడండి',
-    footerCredit: 'Hackkshetra 3.0 కోసం Team Orbit 3.0 నిర్మించింది (కిషోర్ ఎస్ వి, యశస్ గౌడ ఎ వి, యోగానంద హెచ్ ఎస్, ఐశ్వర్య — మైసూరు రాయల్ ఇన్‌స్టిట్యూట్ ఆఫ్ టెక్నాలజీ)',
+    footerCredit: 'HACKBITES 4.0 కోసం Team Orbit 3.0 నిర్మించింది (కిషోర్ ఎస్ వి, యశస్ గౌడ ఎ వి, యోగానంద హెచ్ ఎస్, ఐశ్వర్య — మైసూరు రాయల్ ఇన్‌స్టిట్యూట్ ఆఫ్ టెక్నాలజీ)',
 
     globalHealthAccess: 'GLOBAL HEALTH యాక్సెస్',
     signInTitle: 'మీ పోర్టల్‌లో సైన్ ఇన్ చేయండి',
