@@ -354,8 +354,6 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
         )
 
     # Combined or individual Medications + Latest Report queries
-    wants_meds = any(k in q for k in ("med", "drug", "dosage", "pill", "taking", "ಔಷಧ", "दवा", "மருந்து", "మందు"))
-    wants_reports = any(k in q for k in ("record", "report", "lab", "latest", "ವರದಿ", "रिपोर्ट", "அறிக்கை", "రిపోర్ట్"))
 
     if wants_meds and wants_reports:
         sections = []
@@ -372,9 +370,44 @@ def smart_excel_fallback(query: str, user_excel_data: Dict[str, Any], target_uid
             )
         return "\n\n".join(sections) if sections else "That detail is not present in your current records."
 
-    if any(k in q for k in ("summarize", "summary", "history", "insurance", "claim", "policy")):
+    wants_meds = any(k in q for k in ("med", "drug", "dosage", "pill", "taking", "ಔಷಧ", "दवा", "மருந்து", "మందు"))
+    wants_reports = any(k in q for k in ("record", "report", "lab", "latest", "ವರದಿ", "रिपोर्ट", "அறிக்கை", "రిపోర్ట్"))
+    wants_insurance = any(k in q for k in ("insurance", "policy", "claim", "fhir", "nhcx"))
+
+    if wants_meds and wants_insurance:
+        med_lines = "\n".join(f"• {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})" for m in meds) or "• None"
+        return (
+            f"Medications for {full_name} ({len(meds)}):\n{med_lines}\n\n"
+            f"Insurance Details:\n• Provider: {ins_provider}\n• Policy Number: {ins_policy}"
+        )
+
+    if wants_insurance:
+        verified_count = sum(1 for r in records if str(r.get("status", "")).lower() == "verified")
+        if "summarize" in q or "history" in q:
+            lines = [
+                f"Insurance-Ready Summary for {full_name} ({pid}):",
+                f"• Provider & Policy: {ins_provider} — Policy {ins_policy}",
+                f"• Verified Reports ({verified_count}):",
+            ]
+            for r in records:
+                if str(r.get("status", "")).lower() == "verified":
+                    lines.append(f"  - {r.get('date')} | {r.get('title')} ({r.get('facility')}): {r.get('summary')}")
+            lines.append(f"• Active Medications ({len(meds)}):")
+            for m in meds:
+                lines.append(f"  - {m.get('name')} — {m.get('dosage')} ({m.get('schedule')})")
+            return "\n".join(lines)
+        return (
+            f"Insurance Details for {full_name} ({pid}):\n"
+            f"• Insurance Provider: {ins_provider}\n"
+            f"• Policy Number: {ins_policy}\n"
+            f"• Verified Clinical Reports Ready: {verified_count}\n"
+            f"• Active Medications Included: {len([m for m in meds if m.get('status') == 'active'])}\n"
+            f"• Claim Readiness: 100% (Ready for 1-Click JSON & FHIR/NHCX Export in the Insurance tab)"
+        )
+
+    if any(k in q for k in ("summarize", "summary", "history")):
         lines = [
-            f"Summary for {full_name} ({pid}):",
+            f"Health History Summary for {full_name} ({pid}):",
             f"• Demographics: {gender}, DOB {dob}, Blood Group {blood}",
             f"• Insurance: {ins_provider} (Policy: {ins_policy})",
             f"• Medical Reports ({len(records)}):",
@@ -613,8 +646,18 @@ def _run_chat_pipeline(
                 }
 
     if session_role == "doctor" and not authorized_pid:
+        general = answer_general_knowledge(query, target_language)
+        if general:
+            return {"reply": general, "model": "doctor-general"}
+        doc_name = doctor_profile.get("fullName", "Doctor") if doctor_profile else session_user_id
+        hosp_name = doctor_profile.get("hospitalName", "Hospital Portal") if doctor_profile else ""
+        if re.search(r"\b(who am i|my name|profile|doctor|hospital)\b", query.lower()):
+            return {
+                "reply": f"Logged in as {doc_name} ({session_user_id}) at {hosp_name}.",
+                "model": "doctor-profile",
+            }
         return {
-            "reply": f"Logged in as {doctor_profile.get('fullName', 'Doctor') if doctor_profile else session_user_id}. Please unlock a patient record with their Health ID and Consent Access Token to query their Excel records.",
+            "reply": f"Logged in as {doc_name} ({hosp_name}). Please unlock a patient record with their Health ID and Consent Access Token to query their medical, medication, or insurance details.",
             "model": "doctor-awaiting-unlock",
         }
 
