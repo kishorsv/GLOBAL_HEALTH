@@ -1,0 +1,13 @@
+{
+  "name": "GLOBAL HEALTH — MediSense AI 2.0 CareLoop",
+  "description": "Consent-first digital health vault, CareLoop follow-up tracker, Doctor Portal, and multilingual MediSense AI 2.0 assistant.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

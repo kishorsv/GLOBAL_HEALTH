@@ -121,7 +121,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
     if (!clean || loading) return;
 
     const effectiveLang = detectScriptLanguage(clean, chatLang);
-    const snapshot = [...messages];
+    const snapshot = messages.filter((m, idx) => !m.isError && !(idx === 0 && m.sender === 'ai'));
     setMessages((prev) => [...prev, { sender: 'user', text: clean }]);
     setLoading(true);
 
@@ -170,7 +170,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
 
     const requestEpoch = sessionEpochRef.current;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const timeoutId = setTimeout(() => controller.abort(), 60000);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/chat`, {
@@ -193,11 +193,11 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
       if (requestEpoch !== sessionEpochRef.current) return;
       if (!res.ok) {
         const errMsg = data?.detail || data?.error || `Unable to process query (${res.status}).`;
-        setMessages((prev) => [...prev, { sender: 'ai', text: errMsg }]);
+        setMessages((prev) => [...prev, { sender: 'ai', text: errMsg, isError: true }]);
       } else if (!data || typeof data.reply !== 'string') {
         setMessages((prev) => [
           ...prev,
-          { sender: 'ai', text: 'Unexpected response from the AI backend. Please verify VITE_API_BASE_URL.' },
+          { sender: 'ai', text: 'Unexpected response from the AI backend. Please try again.', isError: true },
         ]);
       } else {
         setMessages((prev) => {
@@ -208,16 +208,11 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
       }
     } catch (err) {
       if (requestEpoch !== sessionEpochRef.current) return;
-      const isLocalhost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
-      let msg = 'Cannot reach the FastAPI backend on port 3001. Please start `npm run server`.';
+      let msg = 'Unable to reach the AI backend service. Please try again.';
       if (err?.name === 'AbortError') {
         msg = 'The AI assistant request timed out. Please try again.';
-      } else if (!isLocalhost && !API_BASE_URL) {
-        msg = 'AI backend URL (VITE_API_BASE_URL) is not configured for this deployment.';
-      } else if (API_BASE_URL) {
-        msg = 'Unable to reach the AI backend service. Please try again shortly.';
       }
-      setMessages((prev) => [...prev, { sender: 'ai', text: msg }]);
+      setMessages((prev) => [...prev, { sender: 'ai', text: msg, isError: true }]);
     } finally {
       clearTimeout(timeoutId);
       if (requestEpoch === sessionEpochRef.current) {
@@ -242,22 +237,45 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
         : userRole === 'doctor'
           ? unlockedPatient
           : null;
+    const doctorProfile =
+      userRole === 'doctor' && currentUser
+        ? {
+            id: currentUser.id,
+            fullName: currentUser.fullName,
+            hospitalName: currentUser.hospitalName,
+            staffRole: currentUser.staffRole,
+            department: currentUser.department,
+            registrationId: currentUser.registrationId,
+          }
+        : null;
+    const snapshot = messages.filter((m, idx) => !m.isError && !(idx === 0 && m.sender === 'ai')).slice(-6);
+    setMessages((prev) => [...prev, { sender: 'user', text: '🎤 Voice message' }]);
     setLoading(true);
     setVoiceStatus('Processing voice...');
     try {
       const form = new FormData();
       form.append('audio', audioBlob, 'voice.webm');
-      form.append('history', JSON.stringify(messages.slice(-6)));
+      form.append('history', JSON.stringify(snapshot));
       if (activePatient?.id) form.append('patient_id', activePatient.id);
       if (currentUser?.id) form.append('session_user_id', currentUser.id);
       if (userRole) form.append('session_role', userRole);
       form.append('target_language', LANG_NAME[chatLang] || 'English');
       if (activePatient) form.append('patient_context', JSON.stringify(activePatient));
+      if (doctorProfile) form.append('doctor_profile', JSON.stringify(doctorProfile));
       const res = await fetch(`${API_BASE_URL}/api/v1/chat-audio`, { method: 'POST', body: form });
-      const data = await res.json();
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json() : null;
       if (requestEpoch !== sessionEpochRef.current) return;
       if (!res.ok) {
-        setMessages((prev) => [...prev, { sender: 'ai', text: data?.detail || 'Unsupported audio format.' }]);
+        setMessages((prev) => [
+          ...prev,
+          { sender: 'ai', text: data?.detail || data?.error || 'Unable to process audio input.', isError: true },
+        ]);
+      } else if (!data || typeof data.reply !== 'string') {
+        setMessages((prev) => [
+          ...prev,
+          { sender: 'ai', text: 'Unexpected response from the AI backend.', isError: true },
+        ]);
       } else {
         setMessages((prev) => {
           const next = [...prev, { sender: 'ai', text: data.reply }];
@@ -267,7 +285,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
       }
     } catch {
       if (requestEpoch === sessionEpochRef.current) {
-        setMessages((prev) => [...prev, { sender: 'ai', text: 'Unable to send audio to the AI backend.' }]);
+        setMessages((prev) => [...prev, { sender: 'ai', text: 'Unable to send audio to the AI backend.', isError: true }]);
       }
     } finally {
       if (requestEpoch === sessionEpochRef.current) {
@@ -477,13 +495,20 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
                   background:
                     m.sender === 'user'
                       ? 'linear-gradient(135deg, #3898B3 0%, #2B829C 100%)'
-                      : 'rgba(255, 255, 255, 0.88)',
-                  color: m.sender === 'user' ? '#FFFFFF' : '#1E293B',
-                  border: m.sender === 'user' ? 'none' : '1px solid rgba(168,213,229,0.6)',
+                      : m.isError
+                        ? 'rgba(254, 242, 242, 0.94)'
+                        : 'rgba(255, 255, 255, 0.88)',
+                  color: m.sender === 'user' ? '#FFFFFF' : m.isError ? '#B91C1C' : '#1E293B',
+                  border:
+                    m.sender === 'user'
+                      ? 'none'
+                      : m.isError
+                        ? '1px solid rgba(248, 113, 113, 0.65)'
+                        : '1px solid rgba(168,213,229,0.6)',
                 }}
               >
                 <div>{m.text}</div>
-                {m.sender === 'ai' && (
+                {m.sender === 'ai' && !m.isError && (
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
                     <button
                       type="button"
@@ -528,8 +553,9 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
               <button
                 key={chip}
                 type="button"
+                disabled={loading}
                 className="btn-glass"
-                style={{ padding: '4px 10px', fontSize: '0.73rem', minHeight: 28 }}
+                style={{ padding: '4px 10px', fontSize: '0.73rem', minHeight: 28, opacity: loading ? 0.6 : 1 }}
                 onClick={() => handleSend(null, chip)}
               >
                 {chip}
@@ -556,6 +582,7 @@ export default function FloatingChatAssistant({ lang, currentUser, userRole, unl
           >
             <button
               type="button"
+              disabled={loading}
               onClick={toggleVoiceInput}
               title={`Speak in ${LANG_NAME[chatLang] || 'English'} to auto-fill`}
               aria-label="Voice Assistant Input"
